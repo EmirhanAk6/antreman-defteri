@@ -32,4 +32,4 @@ Setler ayrı tabloda değil, antrenman kaydının içinde tutulur; böylece bir 
 
 ## Lisans
 
-Hareket çizimleri Everkinetic'ten, CC BY-SA 4.0. Ayrıntı: `src/media/LICENSE.md`. Uygulamadaki kaynak satırını kaldırma.
+Hareket çizimleri Everkinetic'ten, üçü Workout Guide'dan (Bryl Lim), CC BY-SA 4.0. Ayrıntı: `src/media/LICENSE.md`. Uygulamadaki kaynak satırını kaldırma.

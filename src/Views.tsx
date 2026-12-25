@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.tsx'
 import { ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
-import { best, byNewest, draftSets, e1rm, fmtKg, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, uid, volume, weekStart, type Session } from './logic.ts'
+import { best, byNewest, draftSets, e1rm, fmtKg, isAssisted, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, uid, volume, weekStart, type Session } from './logic.ts'
 import type { Template, Workout } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
@@ -164,26 +164,27 @@ export function Progress() {
   const id = used.some(e => e.id === sel) ? sel : (used.find(e => e.id === 'bench') ?? used[0])?.id
   if (!id) return <main className="page"><h1>İlerleme</h1><p className="empty">İlk antrenmanını bitirdiğinde hareketlerinin grafiği burada çıkacak.</p></main>
   const ss = sessions(data.workouts, id), sets = ss.flatMap(s => s.sets)
-  const body = sets.every(s => s.kg === 0)
-  const val = (s: Session) => body ? Math.max(...s.sets.map(x => x.reps)) : mode === 'kg' ? Math.max(...s.sets.map(x => x.kg)) : Math.max(...s.sets.map(e1rm))
+  const assisted = isAssisted(id), body = sets.every(s => s.kg === 0)
+  const val = (s: Session) => body ? Math.max(...s.sets.map(x => x.reps)) : assisted ? Math.min(...s.sets.map(x => x.kg)) : mode === 'kg' ? Math.max(...s.sets.map(x => x.kg)) : Math.max(...s.sets.map(e1rm))
   const pts = ss.map(s => ({ at: s.at, v: Math.round(val(s) * 10) / 10 }))
-  const top = best(sets)!, heavy = sets.reduce((a, b) => (b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps) ? b : a))
+  const top = best(sets, assisted)!, heavy = sets.reduce((a, b) => (b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps) ? b : a))
   const unit = body ? 'tekrar' : 'kg', diff = pts.at(-1)!.v - pts[0].v
   return (
     <main className="page">
       <h1>İlerleme</h1>
       <label>Hareket<select id="prog-ex" value={id} onChange={e => setSel(e.target.value)}>{used.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
-      {!body && <div className="seg" role="group" aria-label="Ölçü"><button aria-pressed={mode === 'kg'} onClick={() => setMode('kg')}>En ağır set</button><button aria-pressed={mode === 'rm'} onClick={() => setMode('rm')}>Tahmini 1RM</button></div>}
+      {!body && !assisted && <div className="seg" role="group" aria-label="Ölçü"><button aria-pressed={mode === 'kg'} onClick={() => setMode('kg')}>En ağır set</button><button aria-pressed={mode === 'rm'} onClick={() => setMode('rm')}>Tahmini 1RM</button></div>}
       <p className="lead"><strong>{fmtKg(pts.at(-1)!.v)} {unit}</strong>{pts.length > 1 && <> {diff === 0 ? 'ilk kayıtla aynı' : `ilk kayda göre ${diff > 0 ? '+' : '−'}${fmtKg(Math.abs(diff))} ${unit}`}</>}</p>
       <Chart pts={pts} unit={unit} />
       <h2>Rekorlar</h2>
       <dl className="recs">
-        {body ? <div><dt>En çok tekrar</dt><dd>{top.reps}</dd></div> : <>
+        {body ? <div><dt>En çok tekrar</dt><dd>{top.reps}</dd></div> : assisted ? <div><dt>En az destek</dt><dd>{fmtKg(top.kg)} kg × {top.reps}</dd></div> : <>
           <div><dt>En ağır set</dt><dd>{fmtKg(heavy.kg)} kg × {heavy.reps}</dd></div>
           <div><dt>Tahmini 1RM</dt><dd>{fmtKg(Math.round(e1rm(top) * 10) / 10)} kg</dd></div></>}
         <div><dt>Seans</dt><dd>{ss.length}</dd></div>
       </dl>
-      {!body && <p className="hint">1RM, tek tekrarda kaldırabileceğin ağırlığın tahminidir (Epley formülü). 10 tekrarın üstünde sapması artar.</p>}
+      {assisted && !body && <p className="hint">Buradaki kilo makinenin verdiği destektir. Azaldıkça daha çok kendi ağırlığını çekiyorsun.</p>}
+      {!body && !assisted && <p className="hint">1RM, tek tekrarda kaldırabileceğin ağırlığın tahminidir (Epley formülü). 10 tekrarın üstünde sapması artar.</p>}
     </main>
   )
 }
@@ -256,7 +257,7 @@ export function SettingsView() {
       {GROUPS.map(g => ({ g, xs: data.exercises.filter(e => e.group === g).sort((a, b) => a.name.localeCompare(b.name, 'tr')) })).filter(x => x.xs.length).map(({ g, xs }) => <details className="grp" key={g}><summary>{g}<small>{xs.length} hareket</small></summary><div className="list">{xs.map(e => (
         <div className={'exr' + (e.archived ? ' off' : '')} key={e.id}><Thumb ex={e} /><span><b>{e.name}</b><small>{e.group}</small></span><button className="sm" onClick={() => saveExercise({ ...e, archived: !e.archived })}>{e.archived ? 'Göster' : 'Gizle'}</button></div>))}</div></details>)}
       <button className="link danger" onClick={() => setWipe(true)}>Tüm verileri sil</button>
-      <p className="hint">Hareket çizimleri: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Yeniden boyutlandırıldı.</p>
+      <p className="hint">Hareket çizimleri: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Yeniden boyutlandırıldı. Destekli barfiks ve makine row çizimleri: <a href="https://github.com/bryllim/workout-guide" target="_blank" rel="noopener noreferrer">Workout Guide (Bryl Lim)</a>, aynı lisans. Yeniden boyutlandırıldı, çizgileri temizlendi.</p>
       {incoming && <Sheet title="Yedeği yükle" onClose={() => setIncoming(null)}>
         <p>Yedekte {incoming.workouts.length} antrenman var. Bu cihazdaki {data.workouts.length} antrenmanın ve ayarların yerine geçecek.</p>
         <button className="btn red" onClick={() => { replace({ ...incoming, active: null }); setIncoming(null); say('Yedek yüklendi.') }}>Değiştir ve yükle</button></Sheet>}
