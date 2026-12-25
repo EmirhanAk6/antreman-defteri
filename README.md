@@ -16,6 +16,7 @@ npm run build     # çıktı: dist/
 1. `main` dalına gönderilen her değişikliği `.github/workflows/pages.yml` test edip GitHub Pages'te yayınlar: https://emirhanak6.github.io/antreman-defteri/. Repo ayarlarında Pages kaynağı "GitHub Actions" olmalı. Yol değişirse `vite.config.ts` içindeki `BASE` da değişmeli.
 2. Adresi iPhone'da Safari ile aç, Paylaş > Ana Ekrana Ekle.
 3. Kayıtlar adrese bağlıdır. Adres değişirse önce Ayarlar > Yedek al.
+4. `emirhanak6.github.io` altındaki bütün siteler tarayıcıda aynı depolama alanını paylaşır. IndexedDB (`antreman-defteri`) ve önbellek adları diğer sitelerinkiyle çakışmamalı; `caches.keys()` ile gelen her önbelleği silme.
 
 ## Yapı
 
