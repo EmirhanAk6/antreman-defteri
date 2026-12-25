@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as L from '../src/logic.ts'
+import { existsSync, readdirSync } from 'node:fs'
+import { GROUPS, demoWorkouts, exercises, fresh, withBuiltIns } from '../src/seed.ts'
+
+test('kilo ve tekrar okuma', () => {
+  assert.deepEqual(L.parseSet('62,5', '8'), { kg: 62.5, reps: 8 })
+  assert.deepEqual(L.parseSet('', '12'), { kg: 0, reps: 12 })
+  for (const [k, r] of [['60', ''], ['60', '0'], ['abc', '8'], ['60', '7,5'], ['-5', '8']]) assert.equal(L.parseSet(k, r), null)
+})
+test('plaka hesabı', () => {
+  assert.deepEqual(L.platesFor(60, 20), { plates: [20], rest: 0 })
+  assert.deepEqual(L.platesFor(102.5, 20), { plates: [25, 15, 1.25], rest: 0 })
+  assert.deepEqual(L.platesFor(61, 20), { plates: [20], rest: 0.5 })
+})
+test('1RM ve rekor', () => {
+  assert.equal(L.e1rm({ kg: 100, reps: 1 }), 100)
+  assert.equal(L.e1rm({ kg: 60, reps: 10 }), 80)
+  const h = [{ at: 1, sets: [{ kg: 60, reps: 8 }] }]
+  assert.equal(L.isRecord(h, [], { kg: 60, reps: 9 }), true)
+  assert.equal(L.isRecord(h, [{ kg: 60, reps: 9 }], { kg: 60, reps: 9 }), false)
+  assert.equal(L.isRecord([], [], { kg: 60, reps: 9 }), false)
+})
+test('yalnızca işaretli setler kaydedilir', () => {
+  const d = { id: 'a', name: 'x', startedAt: 1, note: '', entries: [{ id: 'e', exerciseId: 'bench', sets: [{ id: '1', kg: '60', reps: '8', done: true }, { id: '2', kg: '60', reps: '8', done: false }] }] }
+  assert.equal(L.setCount(L.finishDraft(d)!.entries), 1)
+  d.entries[0].sets[0].done = false
+  assert.equal(L.finishDraft(d), null)
+})
+test('sıradaki program ve hafta başı', () => {
+  const f = fresh()
+  assert.equal(L.nextTemplateId(f), 'push')
+  f.workouts = demoWorkouts(Date.now()).slice(0, 1)
+  assert.equal(L.nextTemplateId(f), 'pull')
+  assert.equal(L.weekStart(+new Date(2026, 11, 27, 23)).getDate(), 21)
+})
+test('yedek gidiş dönüş ve bozuk dosya', () => {
+  const f = { ...fresh(), workouts: demoWorkouts(Date.now()) }
+  const { active, ...rest } = f
+  assert.deepEqual(L.parseBackup(JSON.stringify({ app: 'antreman-defteri', ...rest })), rest)
+  assert.throws(() => L.parseBackup('{}')); assert.throws(() => L.parseBackup('x'))
+})
+test('program hedefi son antrenmana göre önceliklidir', () => {
+  const ws = [{ id: 'w', name: 'x', startedAt: 1, note: '', entries: [{ exerciseId: 'bench', sets: [{ kg: 60, reps: 8 }] }] }]
+  const v = (t?: object) => { const [s] = L.draftSets(ws, 'bench', 1, t); return [s.kg, s.reps] }
+  assert.deepEqual(v(), ['60', '8'])
+  assert.deepEqual(v({ kg: 72.5 }), ['72,5', '8'])
+  assert.deepEqual(v({ kg: 70, reps: 5 }), ['70', '5'])
+  assert.deepEqual(L.itemsFrom(ws[0].entries), [{ exerciseId: 'bench', sets: 1, kg: 60, reps: 8 }])
+})
+test('hazır hareketler tutarlı', () => {
+  assert.equal(new Set(exercises.map(e => e.id)).size, exercises.length)
+  assert.equal(new Set(exercises.map(e => L.searchKey(e.name))).size, exercises.length)
+  assert.ok(exercises.every(e => GROUPS.includes(e.group)))
+  const dir = new URL('../src/media/', import.meta.url)
+  for (const f of readdirSync(dir).filter(f => f.endsWith('-0.webp'))) {
+    assert.ok(exercises.some(e => e.id === f.slice(0, -7)), f)
+    assert.ok(existsSync(new URL(f.replace('-0.', '-1.'), dir)), f)
+  }
+})
+test('güncellemede eski liste korunur, yeni hareketler eklenir', () => {
+  const old = [{ ...exercises[0], archived: true }, { id: 'benim', name: 'hıp thrust', group: 'Diğer' }]
+  const all = withBuiltIns(old)
+  assert.deepEqual(all.slice(0, 2), old)
+  assert.equal(all.length, exercises.length)
+  assert.ok(!all.some(e => e.id === 'hip-thrust'))
+  assert.deepEqual(withBuiltIns(all), all)
+})

@@ -1,0 +1,122 @@
+import type { Data, Draft, Entry, Settings, TemplateItem, Workout, WorkoutSet } from './types.ts'
+
+export const uid = () =>
+  globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
+
+/** Arama ve ad karşılaştırması: büyük/küçük harf ve i/ı farkı yok sayılır, çünkü adların çoğu İngilizce. */
+export const searchKey = (s: string) => s.trim().toLocaleLowerCase('tr-TR').replaceAll('ı', 'i')
+
+/** "62,5" ve "62.5" kabul edilir. Boş kilo = 0 (vücut ağırlığı). Geçersizse null. */
+export function parseSet(kg: string, reps: string): WorkoutSet | null {
+  const k = kg.trim() === '' ? 0 : /^\d+([.,]\d+)?$/.test(kg.trim()) ? Number(kg.trim().replace(',', '.')) : NaN
+  const r = /^\d+$/.test(reps.trim()) ? Number(reps.trim()) : NaN
+  if (!(k >= 0 && k <= 1000) || !(r >= 1 && r <= 1000)) return null
+  return { kg: k, reps: r }
+}
+
+export const fmtKg = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2, useGrouping: false })
+
+/** Tahmini tek tekrar maksimumu (Epley). */
+export const e1rm = (s: WorkoutSet) => (s.reps === 1 ? s.kg : s.kg * (1 + s.reps / 30))
+
+export const volume = (entries: Entry[]) =>
+  entries.reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps, 0), 0)
+
+export const setCount = (entries: Entry[]) => entries.reduce((a, e) => a + e.sets.length, 0)
+
+export const byNewest = (ws: Workout[]) => [...ws].sort((a, b) => b.startedAt - a.startedAt)
+
+export type Session = { at: number; sets: WorkoutSet[] }
+/** Bir hareketin tüm seansları, eskiden yeniye. */
+export function sessions(ws: Workout[], exerciseId: string): Session[] {
+  return byNewest(ws).reverse().flatMap(w => {
+    const sets = w.entries.filter(e => e.exerciseId === exerciseId).flatMap(e => e.sets)
+    return sets.length ? [{ at: w.startedAt, sets }] : []
+  })
+}
+
+/** Vücut ağırlığı hareketlerinde (0 kg) ölçü tekrar sayısıdır. */
+export const better = (a: WorkoutSet, b: WorkoutSet) =>
+  a.kg === 0 && b.kg === 0 ? a.reps > b.reps : e1rm(a) > e1rm(b) + 1e-9
+
+export const best = (sets: WorkoutSet[]) =>
+  sets.reduce<WorkoutSet | null>((m, s) => (!m || better(s, m) ? s : m), null)
+
+/** Önceki kayıtları (ve bu antrenmandaki önceki setleri) geçiyorsa rekor. İlk seans sayılmaz. */
+export function isRecord(history: Session[], earlier: WorkoutSet[], s: WorkoutSet) {
+  const old = best(history.flatMap(h => h.sets))
+  return !!old && [old, ...earlier].every(x => better(s, x))
+}
+
+export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25]
+/** Barın tek tarafına takılacak plakalar; tam çıkmıyorsa rest > 0. */
+export function platesFor(total: number, bar: number) {
+  let rest = (total - bar) / 2
+  const plates: number[] = []
+  if (rest < 0) return { plates, rest }
+  for (const p of PLATES) while (rest >= p - 1e-9) { plates.push(p); rest -= p }
+  return { plates, rest: Math.max(0, Math.round(rest * 1000) / 1000) }
+}
+
+/** Programa yazılan hedef önceliklidir, boş bırakılan alan son antrenmandan dolar. */
+export function draftSets(ws: Workout[], exerciseId: string, count: number, target: { kg?: number; reps?: number } = {}) {
+  const last = sessions(ws, exerciseId).at(-1)?.sets
+  return Array.from({ length: count }, (_, i) => {
+    const s = last && (last[i] ?? last[last.length - 1])
+    const kg = target.kg ?? s?.kg, reps = target.reps ?? s?.reps
+    return { id: uid(), kg: kg ? fmtKg(kg) : '', reps: reps ? String(reps) : '', done: false }
+  })
+}
+
+/** Yapılmış bir antrenmandan program: her hareketin en iyi seti hedef olur. */
+export const itemsFrom = (entries: Entry[]): TemplateItem[] =>
+  entries.map(e => {
+    const b = best(e.sets)!
+    return { exerciseId: e.exerciseId, sets: e.sets.length, ...(b.kg ? { kg: b.kg } : {}), reps: b.reps }
+  })
+
+export function finishDraft(d: Draft): Workout | null {
+  const entries = d.entries.map(e => ({
+    exerciseId: e.exerciseId,
+    sets: e.sets.filter(s => s.done).map(s => parseSet(s.kg, s.reps)).filter(s => s !== null),
+  })).filter(e => e.sets.length)
+  if (!entries.length) return null
+  return { id: d.id, name: d.name, templateId: d.templateId, startedAt: d.startedAt, note: d.note.trim(), entries }
+}
+
+/** Haftanın pazartesisi, yerel saatle. */
+export function weekStart(now: number) {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d
+}
+
+export function nextTemplateId(data: Pick<Data, 'templates' | 'workouts'>) {
+  const t = [...data.templates].sort((a, b) => a.order - b.order)
+  const last = byNewest(data.workouts).find(w => t.some(x => x.id === w.templateId))
+  if (!last) return t[0]?.id
+  return t[(t.findIndex(x => x.id === last.templateId) + 1) % t.length]?.id
+}
+
+type Rec = Record<string, unknown>
+const obj = (x: unknown): x is Rec => typeof x === 'object' && x !== null && !Array.isArray(x)
+const str = (x: unknown): x is string => typeof x === 'string'
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0
+const arr = (x: unknown, f: (y: unknown) => boolean) => Array.isArray(x) && x.every(f)
+
+/** Yedek dosyasını doğrular. Bozuksa hata fırlatır, mevcut veriye dokunulmaz. */
+export function parseBackup(text: string): Omit<Data, 'active'> {
+  let j: unknown
+  try { j = JSON.parse(text) } catch { throw new Error('Bu dosya bir yedek değil.') }
+  const ok = obj(j) && j.app === 'antreman-defteri' && obj(j.settings) &&
+    num(j.settings.barKg) &&
+    arr(j.exercises, e => obj(e) && str(e.id) && str(e.name) && str(e.group)) &&
+    arr(j.templates, t => obj(t) && str(t.id) && str(t.name) && num(t.order) &&
+      arr(t.items, i => obj(i) && str(i.exerciseId) && num(i.sets) && (i.kg === undefined || num(i.kg)) && (i.reps === undefined || num(i.reps)))) &&
+    arr(j.workouts, w => obj(w) && str(w.id) && str(w.name) && num(w.startedAt) && str(w.note) &&
+      arr(w.entries, e => obj(e) && str(e.exerciseId) && arr(e.sets, s => obj(s) && num(s.kg) && num(s.reps))))
+  if (!ok) throw new Error('Yedek dosyası eksik veya bozuk.')
+  const d = j as unknown as Omit<Data, 'active'>
+  return { exercises: d.exercises, templates: d.templates, workouts: d.workouts, settings: d.settings as Settings }
+}

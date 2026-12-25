@@ -1,0 +1,34 @@
+# Antreman Defteri
+
+Salonda set, kilo ve tekrar kaydı için çevrimdışı çalışan PWA. React, TypeScript, Vite, IndexedDB.
+
+## Çalıştırma
+
+```
+npm install
+npm run dev
+npm test
+npm run build     # çıktı: dist/
+```
+
+## Yayınlama ve iPhone'a kurma
+
+1. `main` dalına gönderilen her değişikliği `.github/workflows/pages.yml` test edip GitHub Pages'te yayınlar: https://emirhanak6.github.io/antreman-defteri/. Repo ayarlarında Pages kaynağı "GitHub Actions" olmalı. Yol değişirse `vite.config.ts` içindeki `BASE` da değişmeli.
+2. Adresi iPhone'da Safari ile aç, Paylaş > Ana Ekrana Ekle.
+3. Kayıtlar adrese bağlıdır. Adres değişirse önce Ayarlar > Yedek al.
+
+## Yapı
+
+- `src/types.ts` veri modeli
+- `src/logic.ts` hesaplar ve yedek doğrulama (saf fonksiyonlar, testli)
+- `src/db.ts` IndexedDB. Sunucu senkronu eklenecekse yer burası.
+- `src/store.tsx` uygulama durumu
+- `src/Workout.tsx` süren antrenman, `src/Views.tsx` diğer ekranlar
+- `src/seed.ts` hazır hareketler ve programlar
+
+Setler ayrı tabloda değil, antrenman kaydının içinde tutulur; böylece bir antrenman tek işlemde yazılır.
+- `src/Media.tsx` hareket çizimleri, kullanıcının fotoğraf ve videoları
+
+## Lisans
+
+Hareket çizimleri Everkinetic'ten, CC BY-SA 4.0. Ayrıntı: `src/media/LICENSE.md`. Uygulamadaki kaynak satırını kaldırma.
