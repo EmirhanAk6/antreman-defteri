@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { useStore } from './store.tsx'
 import { Bar, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
 import { Thumb } from './Media.tsx'
-import { draftSets, finishDraft, fmtKg, isAssisted, isRecord, parseSet, sessions, uid } from './logic.ts'
+import { before, dayInput, draftSets, finishDraft, fmtKg, isAssisted, isRecord, parseSet, sessions, uid } from './logic.ts'
 import type { DraftEntry, DraftSet } from './types.ts'
 
 function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; count: number }) {
   const { data, updateActive, say } = useStore()
   const [bad, setBad] = useState<string | null>(null)
   const ex = data.exercises.find(e => e.id === entry.exerciseId)
-  const past = sessions(data.workouts, entry.exerciseId), last = past.at(-1)
+  const earlier = before(data.workouts, data.active!.startedAt)
+  const past = sessions(earlier, entry.exerciseId), last = past.at(-1)
   const edit = (f: (e: DraftEntry) => DraftEntry) => updateActive(d => ({ ...d, entries: d.entries.map(e => (e.id === entry.id ? f(e) : e)) }))
   const change = (s: DraftSet, p: Partial<DraftSet>) => {
     setBad(null)
@@ -34,7 +35,7 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
   }
   const addSet = () => edit(e => {
     const l = e.sets.at(-1)
-    return { ...e, sets: [...e.sets, l ? { ...l, id: uid(), done: false } : draftSets(data.workouts, e.exerciseId, 1)[0]] }
+    return { ...e, sets: [...e.sets, l ? { ...l, id: uid(), done: false } : draftSets(earlier, e.exerciseId, 1)[0]] }
   })
   const current = entry.sets.find(s => !s.done) ?? entry.sets.at(-1)
   const kg = current && parseSet(current.kg, '1')?.kg
@@ -86,7 +87,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
   return (
     <div className="active">
       <header className="ahead">
-        <div><h1>{a.name}</h1><p>{done}/{all.length} set tamam</p></div>
+        <div><h1>{a.name}</h1><p>{dayInput(a.startedAt) !== dayInput(Date.now()) && `${new Date(a.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} · `}{done}/{all.length} set tamam</p></div>
         <button className="btn light" onClick={() => setAsk('finish')}>Bitir</button>
       </header>
       <main>
@@ -97,7 +98,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
         <button className="link danger" onClick={() => setAsk('cancel')}>Antrenmanı iptal et</button>
       </main>
       {pick && <ExercisePicker onClose={() => setPick(false)} onPick={id => {
-        updateActive(d => ({ ...d, entries: [...d.entries, { id: uid(), exerciseId: id, sets: draftSets(data.workouts, id, 3) }] }))
+        updateActive(d => ({ ...d, entries: [...d.entries, { id: uid(), exerciseId: id, sets: draftSets(before(data.workouts, a.startedAt), id, 3) }] }))
         setPick(false)
       }} />}
       {ask === 'finish' && <Sheet title="Antrenmanı bitir" onClose={() => setAsk(null)}>

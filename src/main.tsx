@@ -21,7 +21,7 @@ function App() {
     <>
       {sample && tab !== 'settings' && !(data.active && tab === 'home') && <div className="demo">Örnek kayıtlar gösteriliyor.<button onClick={() => replace({ ...data, workouts: data.workouts.filter(w => !w.id.startsWith('demo-')) })}>Temizle</button></div>}
       {tab === 'home' && (data.active ? <ActiveWorkout onDone={saved => setTab(saved ? 'history' : 'home')} /> : <Home onStart={() => setTab('home')} />)}
-      {tab === 'history' && <History />}{tab === 'progress' && <Progress />}{tab === 'settings' && <SettingsView />}
+      {tab === 'history' && <History onStart={() => setTab('home')} />}{tab === 'progress' && <Progress />}{tab === 'settings' && <SettingsView />}
       {toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button onClick={() => { toast.undo!(); hideToast() }}>Geri al</button>}</div>}
       <nav aria-label="Ana menü">{TABS.map(([id, name, icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon n={icon} />{name}</button>)}</nav>
     </>

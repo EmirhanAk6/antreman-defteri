@@ -76,3 +76,15 @@ test('güncellemede eski liste korunur, yeni hareketler eklenir', () => {
   assert.ok(!all.some(e => e.id === 'hip-thrust'))
   assert.deepEqual(withBuiltIns(all), all)
 })
+test('geçmiş tarihli kayıt', () => {
+  const now = +new Date(2026, 11, 25, 9), w = (id: string, t: number, kg: number) => ({ id, name: 'x', startedAt: t, note: '', entries: [{ exerciseId: 'bench', sets: [{ kg, reps: 8 }] }] })
+  const noon = +new Date(2026, 10, 3, 12)
+  assert.equal(L.dayInput(noon), '2026-11-03')
+  assert.equal(L.timeOnDay('2026-11-03', [], now), noon)
+  assert.equal(L.timeOnDay('2026-12-25', [], now), now)
+  for (const bad of ['', '2026-12-26', '2026-02-30', '0026-11-03', '1969-01-01']) assert.equal(L.timeOnDay(bad, [], now), null)
+  const ws = [w('a', noon, 60), w('b', +new Date(2026, 11, 20), 80)]
+  assert.equal(L.timeOnDay('2026-11-03', ws, now), noon + 1)
+  // Araya girilen antrenman sonraki kayıtları "önceki" saymaz.
+  assert.equal(L.draftSets(L.before(ws, +new Date(2026, 10, 10, 12)), 'bench', 1)[0].kg, '60')
+})
