@@ -31,6 +31,28 @@ export const setCount = (entries: Entry[]) => entries.reduce((a, e) => a + e.set
 
 export const byNewest = (ws: Workout[]) => [...ws].sort((a, b) => b.startedAt - a.startedAt)
 
+/** Tarih kutusunun değeri (YYYY-AA-GG), yerel saatle. */
+export function dayInput(t: number) {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Seçilen güne yazılacak antrenmanın zamanı. Bugünse şu an, geçmişse öğlen;
+ * o günde kayıt varsa onlardan sonraya gelir. Boş, gelecek veya 2000 öncesi tarihte null.
+ */
+export function timeOnDay(value: string, ws: Workout[], now: number): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m || +m[1] < 2000) return null
+  const noon = +new Date(+m[1], +m[2] - 1, +m[3], 12)
+  if (dayInput(noon) !== value || value > dayInput(now)) return null
+  if (value === dayInput(now)) return now
+  return Math.max(noon, ...ws.filter(w => dayInput(w.startedAt) === value).map(w => w.startedAt + 1))
+}
+
+/** Geçmişe kayıt girilirken "önceki" değerler ve rekorlar yalnızca o tarihten öncesine bakar. */
+export const before = (ws: Workout[], t: number) => ws.filter(w => w.startedAt < t)
+
 export type Session = { at: number; sets: WorkoutSet[] }
 /** Bir hareketin tüm seansları, eskiden yeniye. */
 export function sessions(ws: Workout[], exerciseId: string): Session[] {

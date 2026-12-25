@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.tsx'
 import { ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
-import { best, byNewest, draftSets, e1rm, fmtKg, isAssisted, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, uid, volume, weekStart, type Session } from './logic.ts'
-import type { Template, Workout } from './types.ts'
+import { before, best, byNewest, dayInput, draftSets, e1rm, fmtKg, isAssisted, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, timeOnDay, uid, volume, weekStart, type Session } from './logic.ts'
+import type { Draft, Template, Workout } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
 import { GROUPS, fresh } from './seed.ts'
@@ -10,14 +10,50 @@ import { GROUPS, fresh } from './seed.ts'
 const day = (t: number, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', weekday: 'long' }) => new Date(t).toLocaleDateString('tr-TR', o)
 const big = (n: number) => Math.round(n).toLocaleString('tr-TR')
 
+const newDraft = (ws: Workout[], startedAt: number, t?: Template): Draft => ({
+  id: uid(), name: t?.name ?? 'Serbest antrenman', templateId: t?.id, startedAt, note: '',
+  entries: (t?.items ?? []).map(i => ({ id: uid(), exerciseId: i.exerciseId, sets: draftSets(before(ws, startedAt), i.exerciseId, i.sets, i) })),
+})
+
+function DateField({ id, value, bad, onChange }: { id: string; value: string; bad: boolean; onChange: (v: string) => void }) {
+  return (
+    <>
+      <label className={bad ? 'bad' : ''}>Tarih<input id={id} type="date" min="2000-01-01" max={dayInput(Date.now())} value={value} onChange={e => onChange(e.target.value)} /></label>
+      {bad && <p className="err" role="alert">Bugün veya daha önceki bir tarih seç.</p>}
+    </>
+  )
+}
+
+/** Daha önce yapılmış antrenman: tarih ve program seçilir, setler normal antrenman ekranında girilir. */
+function PastWorkout({ onStart, onClose }: { onStart: () => void; onClose: () => void }) {
+  const { data, setActive } = useStore()
+  const [date, setDate] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 1); return dayInput(+d) })
+  const [tpl, setTpl] = useState('')
+  if (data.active) return (
+    <Sheet title="Geçmiş antrenman ekle" onClose={onClose}>
+      <p>Bitirmediğin bir antrenman var: {data.active.name}. Önce onu bitir veya iptal et.</p>
+      <button className="btn" onClick={() => { onClose(); onStart() }}>Antrenmana dön</button>
+    </Sheet>
+  )
+  const at = timeOnDay(date, data.workouts, Date.now())
+  return (
+    <Sheet title="Geçmiş antrenman ekle" onClose={onClose}>
+      <DateField id="past-date" value={date} bad={at === null} onChange={setDate} />
+      <label>Program<select id="past-tpl" value={tpl} onChange={e => setTpl(e.target.value)}>
+        <option value="">Boş, hareketleri kendim ekleyeceğim</option>
+        {[...data.templates].sort((a, b) => a.order - b.order).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select></label>
+      <button className="btn" disabled={at === null} onClick={() => { setActive(newDraft(data.workouts, at!, data.templates.find(t => t.id === tpl))); onClose(); onStart() }}>Setleri gir</button>
+    </Sheet>
+  )
+}
+
 export function Home({ onStart }: { onStart: () => void }) {
   const { data, setActive } = useStore()
   const [edit, setEdit] = useState<Template | null>(null)
+  const [past, setPast] = useState(false)
   const start = (t?: Template) => {
-    setActive({
-      id: uid(), name: t?.name ?? 'Serbest antrenman', templateId: t?.id, startedAt: Date.now(), note: '',
-      entries: (t?.items ?? []).map(i => ({ id: uid(), exerciseId: i.exerciseId, sets: draftSets(data.workouts, i.exerciseId, i.sets, i) })),
-    })
+    setActive(newDraft(data.workouts, Date.now(), t))
     onStart()
   }
   const mon = weekStart(Date.now())
@@ -49,7 +85,9 @@ export function Home({ onStart }: { onStart: () => void }) {
         })}</div>
         <button className="btn ghost" onClick={() => setEdit({ id: uid(), name: '', order: Math.max(-1, ...ts.map(t => t.order)) + 1, items: [] })}><Icon n="plus" />Kendi antrenmanını oluştur</button>
         <button className="link" onClick={() => start()}>Boş antrenman başlat, hareketleri yaparken ekle</button>
+        <button className="link" onClick={() => setPast(true)}>Geçmiş antrenman ekle</button>
       </main>
+      {past && <PastWorkout onStart={onStart} onClose={() => setPast(false)} />}
       {edit && <TemplateEditor t={edit} onClose={() => setEdit(null)} />}
     </>
   )
@@ -99,14 +137,16 @@ function TemplateEditor({ t: init, onClose }: { t: Template; onClose: () => void
   )
 }
 
-export function History() {
+export function History({ onStart }: { onStart: () => void }) {
   const { data } = useStore()
   const [open, setOpen] = useState<Workout | null>(null)
+  const [past, setPast] = useState(false)
   const ws = byNewest(data.workouts)
   const months = [...new Set(ws.map(w => day(w.startedAt, { month: 'long', year: 'numeric' })))]
   return (
     <main className="page">
       <h1>Geçmiş</h1>
+      <button className="btn ghost" onClick={() => setPast(true)}><Icon n="plus" />Geçmiş antrenman ekle</button>
       {!ws.length && <p className="empty">Bitirdiğin antrenmanlar burada görünecek.</p>}
       {months.map(m => <section key={m}><h2>{m}</h2><div className="list">{ws.filter(w => day(w.startedAt, { month: 'long', year: 'numeric' }) === m).map(w => (
         <button className="hist" key={w.id} onClick={() => setOpen(w)}>
@@ -114,6 +154,7 @@ export function History() {
           <span><b>{w.name}</b><small>{setCount(w.entries)} set · {big(volume(w.entries))} kg toplam</small></span>
         </button>
       ))}</div></section>)}
+      {past && <PastWorkout onStart={onStart} onClose={() => setPast(false)} />}
       {open && <Detail w={open} onClose={() => setOpen(null)} />}
     </main>
   )
@@ -123,13 +164,15 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
   const { data, saveWorkout, deleteWorkout, saveTemplate, say } = useStore()
   const [edit, setEdit] = useState<{ id: string; sets: { kg: string; reps: string }[] }[] | null>(null)
   const [note, setNote] = useState(w.note)
+  const [date, setDate] = useState(() => dayInput(w.startedAt))
+  const at = date === dayInput(w.startedAt) ? w.startedAt : timeOnDay(date, data.workouts, Date.now())
   const name = (id: string) => data.exercises.find(e => e.id === id)?.name ?? 'Silinmiş hareket'
   const parsed = edit?.map(e => ({ exerciseId: e.id, sets: e.sets.map(s => parseSet(s.kg, s.reps)) }))
   const valid = parsed?.every(e => e.sets.every(Boolean)) && parsed.some(e => e.sets.length)
   const change = (i: number, j: number, p: object | null) => setEdit(x => x!.map((e, a) => a !== i ? e : { ...e, sets: p ? e.sets.map((s, b) => (b === j ? { ...s, ...p } : s)) : e.sets.filter((_, b) => b !== j) }))
   return (
     <Sheet title={w.name} onClose={onClose}>
-      <p>{day(w.startedAt)}</p>
+      <p>{day(w.startedAt, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</p>
       {!edit ? <>
         {w.entries.map((e, i) => <div className="det" key={i}><b>{name(e.exerciseId)}</b><span>{e.sets.map(s => `${s.kg ? fmtKg(s.kg) : 'VA'} × ${s.reps}`).join('  ·  ')}</span></div>)}
         {w.note && <p>Not: {w.note}</p>}
@@ -141,6 +184,7 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
         }}>Program olarak kaydet</button>
         <button className="link danger" onClick={() => { deleteWorkout(w); onClose() }}>Antrenmanı sil</button>
       </> : <>
+        <DateField id="edit-date" value={date} bad={at === null} onChange={setDate} />
         {edit.map((e, i) => <div className="det" key={i}><b>{name(e.id)}</b>{e.sets.map((s, j) => (
           <div className={'erow' + (parseSet(s.kg, s.reps) ? '' : ' bad')} key={j}>
             <input inputMode="decimal" aria-label={`${name(e.id)} set ${j + 1} kilo`} placeholder="VA" value={s.kg} onChange={x => change(i, j, { kg: x.target.value })} /><span>kg ×</span>
@@ -148,8 +192,8 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
             <IconBtn n="x" label={`${name(e.id)} set ${j + 1} sil`} onClick={() => change(i, j, null)} />
           </div>))}</div>)}
         <label>Not<textarea id="edit-note" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
-        <button className="btn" disabled={!valid} onClick={() => {
-          saveWorkout({ ...w, note: note.trim(), entries: parsed!.map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(s => s !== null) })).filter(e => e.sets.length) }); onClose()
+        <button className="btn" disabled={!valid || at === null} onClick={() => {
+          saveWorkout({ ...w, startedAt: at!, note: note.trim(), entries: parsed!.map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(s => s !== null) })).filter(e => e.sets.length) }); onClose()
         }}>Değişiklikleri kaydet</button>
       </>}
     </Sheet>
