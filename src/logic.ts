@@ -19,8 +19,13 @@ export const fmtKg = (n: number) => n.toLocaleString('tr-TR', { maximumFractionD
 /** Tahmini tek tekrar maksimumu (Epley). */
 export const e1rm = (s: WorkoutSet) => (s.reps === 1 ? s.kg : s.kg * (1 + s.reps / 30))
 
+/** Yazılan kilonun yük değil makinenin verdiği destek olduğu hareketler: kilo azaldıkça zorlaşır. */
+const ASSISTED = new Set(['pullup-assisted'])
+export const isAssisted = (exerciseId: string) => ASSISTED.has(exerciseId)
+
+/** Destek ağırlığı kaldırılan yük olmadığı için toplama girmez. */
 export const volume = (entries: Entry[]) =>
-  entries.reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps, 0), 0)
+  entries.filter(e => !isAssisted(e.exerciseId)).reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps, 0), 0)
 
 export const setCount = (entries: Entry[]) => entries.reduce((a, e) => a + e.sets.length, 0)
 
@@ -36,16 +41,17 @@ export function sessions(ws: Workout[], exerciseId: string): Session[] {
 }
 
 /** Vücut ağırlığı hareketlerinde (0 kg) ölçü tekrar sayısıdır. */
-export const better = (a: WorkoutSet, b: WorkoutSet) =>
-  a.kg === 0 && b.kg === 0 ? a.reps > b.reps : e1rm(a) > e1rm(b) + 1e-9
+export const better = (a: WorkoutSet, b: WorkoutSet, assisted = false) =>
+  assisted ? a.kg < b.kg || (a.kg === b.kg && a.reps > b.reps)
+  : a.kg === 0 && b.kg === 0 ? a.reps > b.reps : e1rm(a) > e1rm(b) + 1e-9
 
-export const best = (sets: WorkoutSet[]) =>
-  sets.reduce<WorkoutSet | null>((m, s) => (!m || better(s, m) ? s : m), null)
+export const best = (sets: WorkoutSet[], assisted = false) =>
+  sets.reduce<WorkoutSet | null>((m, s) => (!m || better(s, m, assisted) ? s : m), null)
 
 /** Önceki kayıtları (ve bu antrenmandaki önceki setleri) geçiyorsa rekor. İlk seans sayılmaz. */
-export function isRecord(history: Session[], earlier: WorkoutSet[], s: WorkoutSet) {
-  const old = best(history.flatMap(h => h.sets))
-  return !!old && [old, ...earlier].every(x => better(s, x))
+export function isRecord(history: Session[], earlier: WorkoutSet[], s: WorkoutSet, assisted = false) {
+  const old = best(history.flatMap(h => h.sets), assisted)
+  return !!old && [old, ...earlier].every(x => better(s, x, assisted))
 }
 
 export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25]
@@ -71,7 +77,7 @@ export function draftSets(ws: Workout[], exerciseId: string, count: number, targ
 /** Yapılmış bir antrenmandan program: her hareketin en iyi seti hedef olur. */
 export const itemsFrom = (entries: Entry[]): TemplateItem[] =>
   entries.map(e => {
-    const b = best(e.sets)!
+    const b = best(e.sets, isAssisted(e.exerciseId))!
     return { exerciseId: e.exerciseId, sets: e.sets.length, ...(b.kg ? { kg: b.kg } : {}), reps: b.reps }
   })
 

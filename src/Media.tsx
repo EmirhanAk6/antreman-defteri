@@ -21,6 +21,8 @@ const NOTES: Record<string, string> = {
   'glute-kickback': 'Çizimde kablo görünmüyor. Kablo ayak bileğine bağlanır.',
   'ab-rollout': 'Çizim barla yapılışını gösteriyor. Tekerlekle de aynı şekilde yapılır.',
   'crunch-floor': 'Çizimde ayaklar sehpada. Ayaklar yerdeyken de yapılabilir.',
+  'row-plate': 'Çizim ağırlık bloklu makineyi gösteriyor. Plakalı makinede hareket aynı, ağırlığı plaka takarak ayarlarsın.',
+  'pullup-assisted': 'Yazdığın kilo makinenin verdiği destektir. Kilo azaldıkça hareket zorlaşır; daha az destek rekor sayılır.',
   ohp: 'Çizim oturarak yapılışını gösteriyor.',
   crunch: 'Çizim oturarak yapılışını gösteriyor.',
   row: 'Çizim avuç içi öne bakan (ters) tutuşu gösteriyor.',

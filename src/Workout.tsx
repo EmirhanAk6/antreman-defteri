@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from './store.tsx'
 import { Bar, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
 import { Thumb } from './Media.tsx'
-import { draftSets, finishDraft, fmtKg, isRecord, parseSet, sessions, uid } from './logic.ts'
+import { draftSets, finishDraft, fmtKg, isAssisted, isRecord, parseSet, sessions, uid } from './logic.ts'
 import type { DraftEntry, DraftSet } from './types.ts'
 
 function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; count: number }) {
@@ -49,13 +49,13 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
         <IconBtn n="x" label={`${ex?.name} çıkar`} onClick={removeEntry} />
       </header>
       {ex?.barbell && kg ? <Bar kg={kg} bar={data.settings.barKg} /> : null}
-      <div className="row head"><span>Set</span><span>{last ? new Date(last.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : 'Önceki'}</span><span>kg</span><span>Tekrar</span><span /></div>
+      <div className="row head"><span>Set</span><span>{last ? new Date(last.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : 'Önceki'}</span><span>{isAssisted(entry.exerciseId) ? 'Destek' : 'kg'}</span><span>Tekrar</span><span /></div>
       {entry.sets.map((s, i) => {
         const v = s.done ? parseSet(s.kg, s.reps) : null, old = last?.sets[i], n = `${ex?.name} set ${i + 1}`
         return (
           <div key={s.id} className={'row' + (s.done ? ' done' : '') + (bad === s.id ? ' bad' : '')}>
             <span className="no">{i + 1}</span>
-            <span className="old">{v && isRecord(past, doneBefore(i), v) ? <b className="pr">Rekor</b> : old ? `${old.kg ? fmtKg(old.kg) : 'VA'} × ${old.reps}` : '–'}</span>
+            <span className="old">{v && isRecord(past, doneBefore(i), v, isAssisted(entry.exerciseId)) ? <b className="pr">Rekor</b> : old ? `${old.kg ? fmtKg(old.kg) : 'VA'} × ${old.reps}` : '–'}</span>
             <input inputMode="decimal" autoComplete="off" aria-label={`${n} kilo`} placeholder="VA" value={s.kg} onFocus={e => e.target.select()} onChange={e => change(s, { kg: e.target.value })} />
             <input inputMode="numeric" autoComplete="off" aria-label={`${n} tekrar`} placeholder="0" value={s.reps} onFocus={e => e.target.select()} onChange={e => change(s, { reps: e.target.value })} />
             <button className="tick" aria-label={`${n} tamam`} aria-pressed={s.done} onClick={() => toggle(s)}><Icon n="check" /></button>

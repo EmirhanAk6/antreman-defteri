@@ -24,7 +24,9 @@ export const exercises: Exercise[] = [
   E('db-pullover', 'Dumbbell Pullover', 'Göğüs'), E('pushup-feet-up', 'Ayaklar Yüksekte Şınav', 'Göğüs'),
   // Sırt çeşitleri
   E('db-row', 'One-Arm Dumbbell Row', 'Sırt'), E('tbar-row', 'T-Bar Row', 'Sırt'), E('row-chest', 'Chest-Supported Row', 'Sırt'),
-  E('row-machine', 'Machine Row', 'Sırt'), E('body-row', 'Inverted Row', 'Sırt'), E('chinup', 'Ters Tutuş Barfiks (Chin-Up)', 'Sırt'),
+  E('row-machine', 'Machine Row', 'Sırt'), E('row-plate', 'Plakalı Row Makinesi (Plate-Loaded Row)', 'Sırt'),
+  E('body-row', 'Inverted Row', 'Sırt'), E('chinup', 'Ters Tutuş Barfiks (Chin-Up)', 'Sırt'),
+  E('pullup-assisted', 'Destekli Barfiks (Assisted Pull-Up)', 'Sırt'),
   E('pullup-neutral', 'Paralel Tutuş Barfiks', 'Sırt'), E('pullup-wide', 'Geniş Tutuş Barfiks', 'Sırt'),
   E('pulldown-wide', 'Wide-Grip Lat Pulldown', 'Sırt'), E('pulldown-v', 'V-Bar Lat Pulldown', 'Sırt'),
   E('straight-pulldown', 'Straight-Arm Pulldown', 'Sırt'), E('sumo-deadlift', 'Sumo Deadlift', 'Sırt', true),

@@ -22,6 +22,15 @@ test('1RM ve rekor', () => {
   assert.equal(L.isRecord(h, [{ kg: 60, reps: 9 }], { kg: 60, reps: 9 }), false)
   assert.equal(L.isRecord([], [], { kg: 60, reps: 9 }), false)
 })
+test('destekli barfikste az kilo daha iyidir', () => {
+  const h = [{ at: 1, sets: [{ kg: 40, reps: 8 }] }]
+  assert.equal(L.isRecord(h, [], { kg: 35, reps: 6 }, true), true)
+  assert.equal(L.isRecord(h, [], { kg: 40, reps: 9 }, true), true)
+  assert.equal(L.isRecord(h, [], { kg: 45, reps: 12 }, true), false)
+  const sets = [{ kg: 40, reps: 8 }, { kg: 30, reps: 5 }]
+  assert.equal(L.itemsFrom([{ exerciseId: 'pullup-assisted', sets }])[0].kg, 30)
+  assert.equal(L.volume([{ exerciseId: 'pullup-assisted', sets }, { exerciseId: 'row-plate', sets }]), 470)
+})
 test('yalnızca işaretli setler kaydedilir', () => {
   const d = { id: 'a', name: 'x', startedAt: 1, note: '', entries: [{ id: 'e', exerciseId: 'bench', sets: [{ id: '1', kg: '60', reps: '8', done: true }, { id: '2', kg: '60', reps: '8', done: false }] }] }
   assert.equal(L.setCount(L.finishDraft(d)!.entries), 1)
