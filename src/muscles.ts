@@ -109,3 +109,36 @@ export function cycle(w: Worked, m: Muscle): Worked {
   const main = w.main.filter(x => x !== m), help = w.help.filter(x => x !== m)
   return w.main.includes(m) ? { main, help: [...help, m] } : w.help.includes(m) ? { main, help } : { main: [...main, m], help }
 }
+
+/** Kas dağılımında tek satır olan bölgeler. Bir set aynı bölgenin iki kasını çalıştırsa da bölgeye bir kez sayılır. */
+const REGIONS: [string, string][] = [
+  ['Göğüs', GOGUS], ['Sırt', 'kanat kurek trapez'], ['Bel', 'bel'], ['Omuz', 'onomuz yanomuz arkaomuz rotator'],
+  ['Ön kol (biceps)', 'biceps'], ['Arka kol (triceps)', 'triceps'], ['Bilek tarafı', 'bilek'], ['Karın', 'karin yankarin'], ['Kalça önü', 'kalcaonu'],
+  ['Kalça', 'kalca diskalca'], ['Ön bacak', 'onbacak'], ['Arka bacak', 'arkabacak'], ['İç bacak', 'icbacak'], ['Baldır', 'baldir'],
+]
+const HELP = 0.5
+export type Share = {
+  /** sets: ana kas için 1, yardımcı için yarım sayılan set. pct yuvarlanır, eşit setler eşit yüzde gösterir. muscles: bölgenin çalışan kasları, çoktan aza. */
+  rows: { name: string; sets: number; pct: number; muscles: Muscle[] }[]
+  /** Tek tek kasların set sayısı; haritanın renk koyuluğu buradan gelir. */
+  each: Map<Muscle, number>
+  /** Kası bilinmeyen ve hesaba girmeyen hareketler. */
+  unknown: string[]
+}
+/** Antrenmandaki setlerin kaslara dağılımı. Kilo ve tekrar hesaba girmez. */
+export function muscleShare(items: { exerciseId: string; sets: number }[], exercises: Exercise[]): Share {
+  const each = new Map<Muscle, number>(), sums = REGIONS.map(() => 0), unknown = new Set<string>()
+  for (const { exerciseId, sets } of items) {
+    const ex = exercises.find(e => e.id === exerciseId), w = ex && musclesOf(ex)
+    if (!w || !(w.main.length + w.help.length)) { if (sets) unknown.add(ex?.name ?? 'Silinmiş hareket'); continue }
+    for (const m of w.main) each.set(m, (each.get(m) ?? 0) + sets)
+    for (const m of w.help) each.set(m, (each.get(m) ?? 0) + sets * HELP)
+    REGIONS.forEach(([, ms], i) => { const has = (xs: Muscle[]) => list(ms).some(m => xs.includes(m)); sums[i] += has(w.main) ? sets : has(w.help) ? sets * HELP : 0 })
+  }
+  const total = sums.reduce((a, b) => a + b, 0)
+  const rows = REGIONS.map(([name, ms], i) => ({
+    name, sets: sums[i], pct: total ? Math.round(sums[i] / total * 100) : 0,
+    muscles: list(ms).filter(m => each.get(m)).sort((a, b) => each.get(b)! - each.get(a)!),
+  })).filter(r => r.sets).sort((a, b) => b.sets - a.sets)
+  return { rows, each, unknown: [...unknown] }
+}

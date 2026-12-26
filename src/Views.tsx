@@ -6,6 +6,7 @@ import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fm
 import type { Draft, Template, Workout } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
+import { MuscleShare } from './Body.tsx'
 import { GROUPS, fresh } from './seed.ts'
 
 const day = (t: number, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', weekday: 'long' }) => new Date(t).toLocaleDateString('tr-TR', o)
@@ -133,6 +134,7 @@ function TemplateEditor({ t: init, onClose }: { t: Template; onClose: () => void
       {t.items.length > 0 && <p className="hint">Ağırlık ve tekrarı antrenman sırasında set set değiştirebilirsin. Boş bırakırsan son yaptığın değerler gelir.</p>}
       <button className="btn" disabled={!valid} onClick={save}>Kaydet</button>
       {saved && <button className="link danger" onClick={() => { deleteTemplate(init); onClose() }}>Programı sil</button>}
+      <MuscleShare items={t.items} />
       {pick && <ExercisePicker onClose={() => setPick(false)} onPick={id => { items(x => [...x, { exerciseId: id, sets: 3, kg: '', reps: '' }]); setPick(false) }} />}
     </Sheet>
   )
@@ -188,6 +190,7 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
           say(`${name} programlarına eklendi.`); onClose()
         }}>Program olarak kaydet</button>
         <button className="link danger" onClick={() => { deleteWorkout(w); onClose() }}>Antrenmanı sil</button>
+        <MuscleShare items={w.entries.map(e => ({ exerciseId: e.exerciseId, sets: e.sets.length }))} />
       </> : <>
         <DateField id="edit-date" value={date} bad={at === null} onChange={setDate} />
         {edit.map((e, i) => {
