@@ -172,6 +172,12 @@ export function weekStart(now: number) {
   return d
 }
 
+/** Ayın günleri (YYYY-AA-GG); pazartesiyle başlayan takvimde ilk günden önceki boş kutular null. */
+export function monthDays(year: number, month: number): (string | null)[] {
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7, count = new Date(year, month + 1, 0).getDate()
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: count }, (_, i) => dayInput(+new Date(year, month, i + 1)))]
+}
+
 export function nextTemplateId(data: Pick<Data, 'templates' | 'workouts'>) {
   const t = [...data.templates].sort((a, b) => a.order - b.order)
   const last = byNewest(data.workouts).find(w => t.some(x => x.id === w.templateId))
