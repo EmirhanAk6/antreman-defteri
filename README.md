@@ -31,9 +31,13 @@ npm run build     # çıktı: dist/
 Setler ayrı tabloda değil, antrenman kaydının içinde tutulur; böylece bir antrenman tek işlemde yazılır.
 - `src/Media.tsx` hareket çizimleri, kullanıcının fotoğraf ve videoları
 
+## Çalışan kaslar
+
+`src/muscles.ts` her hazır hareketin ana ve yardımcı kaslarını tutar; `seed.ts`'e hareket eklenince `TABLE`'a da satır eklenmeli (testi var). Kullanıcının kendi hareketinde seçimi `Exercise.muscles` içinde saklanır, seçim yoksa ad ve tariften tahmin edilir. Çizim `src/body-shapes.ts`, ekran `src/Body.tsx`.
+
 ## Lisans
 
-Hareket çizimleri Everkinetic'ten, üçü Workout Guide'dan (Bryl Lim), CC BY-SA 4.0. Ayrıntı: `src/media/LICENSE.md`. Uygulamadaki kaynak satırını kaldırma.
+Hareket çizimleri Everkinetic'ten, üçü Workout Guide'dan (Bryl Lim), CC BY-SA 4.0. Vücut haritası muscle-body-map'ten (Jaseb Meza), MIT. Ayrıntı: `src/media/LICENSE.md`. Uygulamadaki kaynak satırını kaldırma.
 
 ## Anlatarak hareket bulma
 

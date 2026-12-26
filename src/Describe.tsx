@@ -5,6 +5,8 @@ import { Thumb } from './Media.tsx'
 import { GROUPS } from './seed.ts'
 import { uid } from './logic.ts'
 import { understand, findByDescription, guessGroup, nextQuestion, tagLabel, type Answer } from './find.ts'
+import { MuscleSheet } from './Body.tsx'
+import { MUSCLES, musclesOf, type Worked } from './muscles.ts'
 import type { Exercise } from './types.ts'
 
 /** Listede olmayan hareketi ekler. Ad verilmezse kullanıcıdan istenir. Tarifte plaka geçiyorsa sağa ve sola plaka ayarı açık başlar. */
@@ -13,11 +15,14 @@ export function NewExercise({ name: given, group: init, desc, onAdd }: { name?: 
   const [typed, setTyped] = useState('')
   const [chosen, setGroup] = useState<string>()
   const [barbell, setBarbell] = useState(false)
+  const [muscles, setMuscles] = useState<Worked>()
+  const [pick, setPick] = useState(false)
   const name = (given ?? typed).trim(), group = chosen ?? init ?? GROUPS[0]
   const taken = data.exercises.some(e => !e.archived && e.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))
+  const shown: Worked = muscles ?? musclesOf({ id: '', name, group, desc })
   const add = () => {
     const sides = !barbell && !!desc && understand(desc).tags.has('plakali')
-    const e: Exercise = { id: uid(), name, group, barbell, ...(desc ? { desc } : {}), ...(sides ? { load: { sides } } : {}) }
+    const e: Exercise = { id: uid(), name, group, barbell, ...(desc ? { desc } : {}), ...(sides ? { load: { sides } } : {}), ...(muscles ? { muscles } : {}) }
     saveExercise(e); onAdd(e.id)
   }
   return (
@@ -26,6 +31,8 @@ export function NewExercise({ name: given, group: init, desc, onAdd }: { name?: 
         : <label>Hareketin adı<input id="ex-name" value={typed} placeholder="Örneğin Göğüs destekli çekiş" onChange={e => setTyped(e.target.value)} /></label>}
       <label>Kas grubu<select id="ex-group" value={group} onChange={e => setGroup(e.target.value)}>{GROUPS.map(g => <option key={g}>{g}</option>)}</select></label>
       <label className="chk"><input id="ex-bar" type="checkbox" checked={barbell} onChange={e => setBarbell(e.target.checked)} />Bar ile yapılıyor (plaka hesabı göster)</label>
+      <div className="musrow"><span><b>Çalışan kaslar</b><small>{[...shown.main, ...shown.help].map(m => MUSCLES[m]).join(', ') || 'Seçilmedi'}</small></span><button className="sm" onClick={() => setPick(true)}>Seç</button></div>
+      {pick && <MuscleSheet init={shown} onClose={() => setPick(false)} onSave={w => { setMuscles(w); setPick(false) }} />}
       {taken && <p className="err" role="alert">Bu adda bir hareket zaten var.</p>}
       <button className="btn" disabled={!name || taken} onClick={add}>Ekle</button>
     </div>
