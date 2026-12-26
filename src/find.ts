@@ -284,7 +284,7 @@ export function findByDescription(exercises: Exercise[], text: string, answers: 
     return good ? [{ ex, score, tags: shown.map(tag => ({ tag, hit: known.has(tag) })) }] : []
   }).sort((a, b) => b.score - a.score || a.ex.name.localeCompare(b.ex.name, 'tr'))
   const top = all[0]?.score ?? 0
-  return all.filter(m => m.score > 0 && m.score >= top * 0.3)
+  return all.filter(m => m.score > 0 && m.score >= top * 0.45)
 }
 
 const ENOUGH = 4
