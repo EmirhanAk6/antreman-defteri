@@ -33,9 +33,9 @@ test('destekli barfikste az kilo daha iyidir', () => {
 })
 test('yalnızca işaretli setler kaydedilir', () => {
   const d = { id: 'a', name: 'x', startedAt: 1, note: '', entries: [{ id: 'e', exerciseId: 'bench', sets: [{ id: '1', kg: '60', reps: '8', done: true }, { id: '2', kg: '60', reps: '8', done: false }] }] }
-  assert.equal(L.setCount(L.finishDraft(d)!.entries), 1)
+  assert.equal(L.setCount(L.finishDraft(d, [])!.entries), 1)
   d.entries[0].sets[0].done = false
-  assert.equal(L.finishDraft(d), null)
+  assert.equal(L.finishDraft(d, []), null)
 })
 test('sıradaki program ve hafta başı', () => {
   const f = fresh()
@@ -119,4 +119,19 @@ test('makine ayarı yedekte korunur, ayarsız eski yedek açılır', () => {
   assert.equal(back(undefined)[0].load, undefined)
   assert.deepEqual(withBuiltIns(back(load))[0].load, load)
   assert.throws(() => back({ step: 'x' })); assert.throws(() => back({ list: [5] }))
+})
+test('tek tek yapılan hareket iki taraf sayılır, eski kayıt değişmez', () => {
+  const hammer = exercises.find(e => e.id === 'hammer')!, sets = [{ kg: 7.5, reps: 8 }]
+  const d = { id: 'a', name: 'x', startedAt: 1, note: '', entries: [{ id: 'e', exerciseId: 'hammer', sets: [{ id: '1', kg: '7,5', reps: '8', done: true }] }] }
+  const w = L.finishDraft(d, [{ ...hammer, load: { arms: true } }])!
+  assert.deepEqual(w.entries, [{ exerciseId: 'hammer', arms: true, sets }])
+  assert.equal(L.volume(w.entries), 120)
+  assert.deepEqual(L.finishDraft(d, [hammer])!.entries, [{ exerciseId: 'hammer', sets }])
+  assert.equal(L.volume([{ exerciseId: 'hammer', sets }]), 60)
+  assert.equal(L.isArms({ ...hammer, load: { arms: true, sides: true } }), false)
+  const { active, ...f } = fresh()
+  const file = (arms: unknown) => JSON.stringify({ app: 'antreman-defteri', ...f, workouts: [{ ...w, entries: [{ ...w.entries[0], arms }] }] })
+  assert.equal(L.parseBackup(file(true)).workouts[0].entries[0].arms, true)
+  assert.equal(L.volume(L.parseBackup(file(undefined)).workouts[0].entries), 60)
+  assert.throws(() => L.parseBackup(file('x')))
 })

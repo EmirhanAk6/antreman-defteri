@@ -73,6 +73,9 @@ export function plateText(kg: number, bar: number, machine?: boolean) {
   return text + (rest > 0 ? (machine ? `, plakayla ${fmtKg(rest)} kg eksik kalıyor` : ` (${fmtKg(rest)} kg eksik kalıyor)`) : '')
 }
 
+/** Sağ ve sol ayrı yapılan setin açılımı. */
+export const armText = (kg: number, reps: number) => `Sağ ${reps} + sol ${reps} tekrar` + (kg ? `, set toplamı ${fmtKg(kg * reps * 2)} kg` : '')
+
 /** Barın (veya plakalı makinenin) bir tarafındaki plakalar, yarışma plakası renkleriyle. */
 export function Bar({ kg, bar, machine }: { kg: number; bar: number; machine?: boolean }) {
   const text = plateText(kg, bar, machine)

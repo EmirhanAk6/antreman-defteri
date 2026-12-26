@@ -54,7 +54,7 @@ a{color:var(--act)}a.btn{color:#fff;text-decoration:none}
 .item .goal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}.goal label{font-size:14px;gap:4px}.goal input{font-size:16px}
 .hist{display:flex;gap:16px;align-items:center;width:100%;text-align:left}.hist small,.exr small{display:block;color:var(--mut);font-size:14px}.date{width:44px;text-align:center;color:var(--mut);font-size:13px}.date b{display:block;font:600 28px/1 var(--num);color:var(--act)}
 .det{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}.det>span{color:var(--mut)}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:10px;padding:3px}.seg button{border-radius:8px}.seg [aria-pressed=true]{background:var(--blue);color:#fff;font-weight:650}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:10px;padding:3px}.seg.col{grid-template-columns:1fr}.seg button{border-radius:8px}.seg [aria-pressed=true]{background:var(--blue);color:#fff;font-weight:650}
 .lead strong{font-size:44px;color:var(--ink);margin-right:8px}
 .chart svg{display:block;touch-action:pan-y}.chart text{font-size:13px;fill:var(--mut)}.chart .val{fill:var(--ink);font-weight:650}.grid{stroke:var(--line)}.chart polyline{fill:none;stroke:var(--act);stroke-width:2.5;stroke-linejoin:round}.chart circle{fill:var(--act)}.chart .sel{fill:#e0322b;stroke:var(--bg);stroke-width:2}
 .recs{margin:0}.recs div{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:10px 0}.recs dt{color:var(--mut)}.recs dd{margin:0;font:600 24px var(--num)}.hint{font-size:14px}

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useStore } from './store.tsx'
-import { Bar, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
+import { Bar, armText, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
 import { Thumb } from './Media.tsx'
 import { EntryFoot, SetHead, Stepper } from './Load.tsx'
-import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, fmtKg, isAssisted, isRecord, isSided, parseSet, sessions, uid } from './logic.ts'
+import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, fmtKg, isArms, isAssisted, isRecord, isSided, parseSet, sessions, uid } from './logic.ts'
 import type { DraftEntry, DraftSet } from './types.ts'
 
 function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; count: number }) {
@@ -43,6 +43,7 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
   // Plaka gösterimi sıradaki dolu seti, yoksa son dolu seti izler.
   const filled = entry.sets.filter(s => s.kg.trim()), current = filled.find(s => !s.done) ?? filled.at(-1)
   const kg = current && parseSet(current.kg, '1')?.kg
+  const armSet = current ? parseSet(current.kg, current.reps) : null
   const doneBefore = (i: number) => entry.sets.slice(0, i).filter(s => s.done).map(s => parseSet(s.kg, s.reps)!)
   return (
     <section className="entry">
@@ -54,8 +55,9 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
         <IconBtn n="x" label={`${ex?.name} çıkar`} onClick={removeEntry} />
       </header>
       {ex?.barbell && kg ? <Bar kg={kg} bar={data.settings.barKg} /> : ex && isSided(ex) && kg ? <Bar kg={kg} bar={0} machine /> : null}
+      {isArms(ex) && armSet && <p className="hint">{armText(armSet.kg, armSet.reps)}</p>}
       {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
-      <SetHead ex={ex} />
+      <SetHead ex={ex} arms={isArms(ex)} />
       {entry.sets.map((s, i) => {
         const v = s.done ? parseSet(s.kg, s.reps) : null, old = last?.sets[i], n = `${ex?.name} set ${i + 1}`
         return (
@@ -81,7 +83,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
   const a = data.active!
   const all = a.entries.flatMap(e => e.sets), done = all.filter(s => s.done).length
   const save = () => {
-    const w = finishDraft(a)
+    const w = finishDraft(a, data.exercises)
     if (!w) return
     finish(w); onDone(true)
   }
