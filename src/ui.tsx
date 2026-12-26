@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from './store.tsx'
 import { Thumb } from './Media.tsx'
 import { GROUPS } from './seed.ts'
-import { fmtKg, platesFor, searchKey } from './logic.ts'
+import { fmtKg, platesFor, searchKey, totalReps } from './logic.ts'
+import type { WorkoutSet } from './types.ts'
 import { findByDescription } from './find.ts'
 import { Describe, NewExercise } from './Describe.tsx'
 
@@ -24,11 +25,11 @@ export const IconBtn = ({ n, label, onClick, disabled }: { n: string; label: str
   <button className="ib" aria-label={label} onClick={onClick} disabled={disabled}><Icon n={n} /></button>
 )
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, top, onClose, children }: { title: string; top?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current?.showModal() }, [])
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={'sheet' + (top ? ' top' : '')} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => e.target === ref.current && onClose()}>
       <div className="sheet-in"><header><h2>{title}</h2><IconBtn n="x" label="Kapat" onClick={onClose} /></header>{children}</div>
     </dialog>
   )
@@ -72,6 +73,10 @@ export function plateText(kg: number, bar: number, machine?: boolean) {
     : plates.length ? 'Her tarafa ' + plates.map(fmtKg).join(' + ') : `Boş bar (${fmtKg(bar)} kg)`
   return text + (rest > 0 ? (machine ? `, plakayla ${fmtKg(rest)} kg eksik kalıyor` : ` (${fmtKg(rest)} kg eksik kalıyor)`) : '')
 }
+
+/** Beklemeli setin satır altı açıklaması; basamak yazılmadıysa ne yazılacağı. */
+export const holdText = (s: WorkoutSet | null, arms: boolean) => s
+  ? `Beklemeli: 1→${s.reps}, ${arms ? 'taraf başı' : 'toplam'} ${totalReps(s)} tekrar` : "Beklemeli: çıktığın son basamağı yaz. 8 tekrar + 8 sn'de bitirdiysen 8."
 
 /** Sağ ve sol ayrı yapılan setin açılımı. */
 export const armText = (kg: number, reps: number) => `Sağ ${reps} + sol ${reps} tekrar` + (kg ? `, set toplamı ${fmtKg(kg * reps * 2)} kg` : '')

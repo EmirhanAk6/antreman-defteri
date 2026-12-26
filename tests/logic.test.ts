@@ -135,3 +135,31 @@ test('tek tek yapılan hareket iki taraf sayılır, eski kayıt değişmez', () 
   assert.equal(L.volume(L.parseBackup(file(undefined)).workouts[0].entries), 60)
   assert.throws(() => L.parseBackup(file('x')))
 })
+test('beklemeli merdiven seti', () => {
+  const hold = (kg: number, reps: number) => ({ kg, reps, hold: true }), n = (kg: number, reps: number) => ({ kg, reps })
+  assert.equal(L.totalReps(hold(10, 8)), 36); assert.equal(L.totalReps(n(10, 8)), 8)
+  assert.equal(L.volume([{ exerciseId: 'curl', sets: [hold(10, 8), n(10, 8)] }]), 440)
+  assert.equal(L.volume([{ exerciseId: 'curl', arms: true, sets: [hold(10, 8)] }]), 720)
+  assert.equal(L.setText(hold(10, 8)), '10 × 1→8 beklemeli'); assert.equal(L.setText(n(7.5, 8), true), '7,5 × 8+8')
+  // Rekor yalnızca aynı tür setler arasında.
+  const h = [{ at: 1, sets: [n(10, 12), hold(10, 7)] }]
+  assert.equal(L.isRecord(h, [n(10, 12)], hold(10, 8)), true)
+  assert.equal(L.isRecord(h, [hold(10, 8)], hold(10, 8)), false)
+  assert.equal(L.isRecord([{ at: 1, sets: [n(10, 5)] }], [], hold(10, 8)), false)
+  assert.equal(L.isRecord([{ at: 1, sets: [n(10, 5), hold(10, 12)] }], [], n(10, 6)), true)
+  // Kayıt, sonraki antrenman ve program.
+  const box = { id: '1', kg: '10', reps: '8', done: true }
+  const d = { id: 'a', name: 'x', startedAt: 1, note: '', entries: [{ id: 'e', exerciseId: 'curl', sets: [box, { ...box, hold: true }, { ...box, hold: false }] }] }
+  const w = L.finishDraft(d, [])!
+  assert.deepEqual(w.entries[0].sets, [n(10, 8), hold(10, 8), n(10, 8)])
+  const next = L.draftSets([w], 'curl', 3, { kg: 12, reps: 5 })
+  assert.deepEqual(next.map(s => [s.kg, s.reps, !!s.hold]), [['12', '5', false], ['10', '8', true], ['12', '5', false]])
+  assert.deepEqual(L.itemsFrom(w.entries), [{ exerciseId: 'curl', sets: 3, kg: 10, reps: 8 }])
+  assert.deepEqual(L.itemsFrom([{ exerciseId: 'curl', sets: [hold(10, 8)] }]), [{ exerciseId: 'curl', sets: 1 }])
+  assert.deepEqual(L.withHolds([{ reps: '8' }, { reps: '9', hold: true }], [true, true]), [{ reps: '', hold: true }, { reps: '9', hold: true }])
+  const { active, ...f } = fresh()
+  const file = (x: unknown) => JSON.stringify({ app: 'antreman-defteri', ...f, workouts: [{ ...w, entries: [{ exerciseId: 'curl', sets: [{ kg: 10, reps: 8, hold: x }] }] }] })
+  assert.deepEqual(L.parseBackup(file(true)).workouts[0].entries[0].sets, [hold(10, 8)])
+  assert.deepEqual(L.parseBackup(file(undefined)).workouts[0].entries[0].sets, [n(10, 8)])
+  assert.throws(() => L.parseBackup(file('x')))
+})
