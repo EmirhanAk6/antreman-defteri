@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.tsx'
-import { ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
-import { before, best, byNewest, dayInput, draftSets, e1rm, fmtKg, isAssisted, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, timeOnDay, uid, volume, weekStart, type Session } from './logic.ts'
+import { ExercisePicker, Icon, IconBtn, Sheet, plateText } from './ui.tsx'
+import { EntryFoot, SetHead, Stepper } from './Load.tsx'
+import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isAssisted, isSided, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, timeOnDay, uid, volume, weekStart, type Session } from './logic.ts'
 import type { Draft, Template, Workout } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
@@ -170,7 +171,7 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
   const name = (id: string) => data.exercises.find(e => e.id === id)?.name ?? 'Silinmiş hareket'
   const parsed = edit?.map(e => ({ exerciseId: e.id, sets: e.sets.map(s => parseSet(s.kg, s.reps)) }))
   const valid = parsed?.every(e => e.sets.every(Boolean)) && parsed.some(e => e.sets.length)
-  // Buradaki her set kaydedilir; o yüzden yeni hareket tek setle gelir, gerisi "Set ekle" ile.
+  // Buradaki her set kaydedilir; o yüzden yeni hareket tek setle gelir, gerisi + ile.
   const newSet = (id: string) => { const [s] = draftSets(before(data.workouts, w.startedAt), id, 1); return { kg: s.kg, reps: s.reps } }
   const addSet = (i: number) => setEdit(x => x!.map((e, a) => (a === i ? { ...e, sets: [...e.sets, e.sets.at(-1) ?? newSet(e.id)] } : e)))
   const change = (i: number, j: number, p: object | null) => setEdit(x => x!.map((e, a) => a !== i ? e : { ...e, sets: p ? e.sets.map((s, b) => (b === j ? { ...s, ...p } : s)) : e.sets.filter((_, b) => b !== j) }))
@@ -189,12 +190,29 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
         <button className="link danger" onClick={() => { deleteWorkout(w); onClose() }}>Antrenmanı sil</button>
       </> : <>
         <DateField id="edit-date" value={date} bad={at === null} onChange={setDate} />
-        {edit.map((e, i) => <div className="det" key={i}><b>{name(e.id)}</b>{e.sets.map((s, j) => (
-          <div className={'erow' + (parseSet(s.kg, s.reps) ? '' : ' bad')} key={j}>
-            <input inputMode="decimal" aria-label={`${name(e.id)} set ${j + 1} kilo`} placeholder="VA" value={s.kg} onChange={x => change(i, j, { kg: x.target.value })} /><span>kg ×</span>
-            <input inputMode="numeric" aria-label={`${name(e.id)} set ${j + 1} tekrar`} value={s.reps} onChange={x => change(i, j, { reps: x.target.value })} />
-            <IconBtn n="x" label={`${name(e.id)} set ${j + 1} sil`} onClick={() => change(i, j, null)} />
-          </div>))}<div className="mini"><button aria-label={`${name(e.id)} set ekle`} onClick={() => addSet(i)}>Set ekle</button></div></div>)}
+        {edit.map((e, i) => {
+          const ex = data.exercises.find(x => x.id === e.id), sided = !!ex && isSided(ex)
+          return (
+            <section className="entry" key={i}>
+              <header><Thumb ex={ex} /><h3>{name(e.id)}</h3></header>
+              {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
+              <SetHead ex={ex} />
+              {e.sets.map((s, j) => {
+                const n = `${name(e.id)} set ${j + 1}`, kg = parseSet(s.kg, '1')?.kg
+                return (
+                  <div className={'row' + (parseSet(s.kg, s.reps) ? '' : ' bad')} key={j}>
+                    <span className="no">{j + 1}</span>
+                    <Stepper label={`${n} kilo`} value={s.kg} bump={d => (ex ? bumpKg(s.kg, d, ex) : s.kg)} onChange={kg => change(i, j, { kg })} inputMode="decimal" placeholder="VA" />
+                    <Stepper label={`${n} tekrar`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(i, j, { reps })} inputMode="numeric" placeholder="0" />
+                    <IconBtn n="x" label={`${n} sil`} onClick={() => change(i, j, null)} />
+                    <span className="old">{kg && (ex?.barbell || sided) ? plateText(kg, sided ? 0 : data.settings.barKg, sided) : null}</span>
+                  </div>
+                )
+              })}
+              <EntryFoot ex={ex} name={name(e.id)} count={e.sets.length} onAdd={() => addSet(i)} onRemove={() => change(i, e.sets.length - 1, null)} />
+            </section>
+          )
+        })}
         {!valid && <p className="err" role="alert">En az bir set olmalı ve her sette tekrar sayısı yazmalı.</p>}
         <button className="btn ghost" onClick={() => setPick(true)}><Icon n="plus" />Hareket ekle</button>
         <label>Not<textarea id="edit-note" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
