@@ -33,7 +33,7 @@ Setler ayrı tabloda değil, antrenman kaydının içinde tutulur; böylece bir 
 
 ## Çalışan kaslar
 
-`src/muscles.ts` her hazır hareketin ana ve yardımcı kaslarını tutar; `seed.ts`'e hareket eklenince `TABLE`'a da satır eklenmeli (testi var). Kullanıcının kendi hareketinde seçimi `Exercise.muscles` içinde saklanır, seçim yoksa ad ve tariften tahmin edilir. Çizim `src/body-shapes.ts`, ekran `src/Body.tsx`.
+`src/muscles.ts` her hazır hareketin ana ve yardımcı kaslarını tutar; `seed.ts`'e hareket eklenince `TABLE`'a da satır eklenmeli (testi var). Kullanıcının kendi hareketinde seçimi `Exercise.muscles` içinde saklanır, seçim yoksa ad ve tariften tahmin edilir. `muscleShare` bir programın veya kayıtlı antrenmanın setlerini kaslara dağıtır (ana 1, yardımcı yarım set). Çizim `src/body-shapes.ts`, ekran `src/Body.tsx`.
 
 ## Lisans
 
