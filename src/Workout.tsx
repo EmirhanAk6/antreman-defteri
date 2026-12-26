@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useStore } from './store.tsx'
-import { Bar, armText, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
+import { Bar, armText, holdText, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
 import { Thumb } from './Media.tsx'
 import { EntryFoot, SetHead, Stepper } from './Load.tsx'
-import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, fmtKg, isArms, isAssisted, isRecord, isSided, parseSet, sessions, uid } from './logic.ts'
+import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, isArms, isAssisted, isRecord, isSided, parseSet, readSet, sessions, setText, totalReps, uid, withHolds } from './logic.ts'
 import type { DraftEntry, DraftSet } from './types.ts'
 
 function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; count: number }) {
@@ -20,12 +20,12 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
     edit(e => ({ ...e, sets: e.sets.map(x => {
       if (x.id !== s.id) return x
       const n = { ...x, ...p }
-      return { ...n, done: n.done && !!parseSet(n.kg, n.reps) }
+      return { ...n, done: n.done && !!readSet(n) }
     }) }))
   }
   const toggle = (s: DraftSet) => {
     if (s.done) return change(s, { done: false })
-    if (!parseSet(s.kg, s.reps)) { setBad(s.id); return }
+    if (!readSet(s)) { setBad(s.id); return }
     change(s, { done: true })
   }
   const move = (by: number) => updateActive(d => {
@@ -43,8 +43,8 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
   // Plaka gösterimi sıradaki dolu seti, yoksa son dolu seti izler.
   const filled = entry.sets.filter(s => s.kg.trim()), current = filled.find(s => !s.done) ?? filled.at(-1)
   const kg = current && parseSet(current.kg, '1')?.kg
-  const armSet = current ? parseSet(current.kg, current.reps) : null
-  const doneBefore = (i: number) => entry.sets.slice(0, i).filter(s => s.done).map(s => parseSet(s.kg, s.reps)!)
+  const armSet = current ? readSet(current) : null
+  const doneBefore = (i: number) => entry.sets.slice(0, i).filter(s => s.done).map(s => readSet(s)!)
   return (
     <section className="entry">
       <header>
@@ -55,23 +55,24 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
         <IconBtn n="x" label={`${ex?.name} çıkar`} onClick={removeEntry} />
       </header>
       {ex?.barbell && kg ? <Bar kg={kg} bar={data.settings.barKg} /> : ex && isSided(ex) && kg ? <Bar kg={kg} bar={0} machine /> : null}
-      {isArms(ex) && armSet && <p className="hint">{armText(armSet.kg, armSet.reps)}</p>}
+      {isArms(ex) && armSet && <p className="hint">{armText(armSet.kg, totalReps(armSet))}</p>}
       {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
-      <SetHead ex={ex} arms={isArms(ex)} />
+      <SetHead ex={ex} arms={isArms(ex)} sets={entry.sets} />
       {entry.sets.map((s, i) => {
-        const v = s.done ? parseSet(s.kg, s.reps) : null, old = last?.sets[i], n = `${ex?.name} set ${i + 1}`
+        const v = s.done ? readSet(s) : null, old = last?.sets[i], n = `${ex?.name} set ${i + 1}`
         return (
           <div key={s.id} className={'row' + (s.done ? ' done' : '') + (bad === s.id ? ' bad' : '')}>
             <span className="no">{i + 1}</span>
             <Stepper label={`${n} kilo`} value={s.kg} bump={d => (ex ? bumpKg(s.kg, d, ex) : s.kg)} onChange={kg => change(s, { kg })} inputMode="decimal" placeholder="VA" />
-            <Stepper label={`${n} tekrar`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(s, { reps })} inputMode="numeric" placeholder="0" />
+            <Stepper label={`${n} ${s.hold ? 'son basamak' : 'tekrar'}`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(s, { reps })} inputMode="numeric" placeholder="0" />
             <button className="tick" aria-label={`${n} tamam`} aria-pressed={s.done} onClick={() => toggle(s)}><Icon n="check" /></button>
-            <span className="old">{v && isRecord(past, doneBefore(i), v, isAssisted(entry.exerciseId)) && <b className="pr">Rekor</b>}{old ? `${day}: ${old.kg ? fmtKg(old.kg) : 'VA'} × ${old.reps}` : null}</span>
+            {s.hold && <span className="old">{holdText(readSet(s), isArms(ex))}</span>}
+            <span className="old">{v && isRecord(past, doneBefore(i), v, isAssisted(entry.exerciseId)) && <b className="pr">Rekor</b>}{old ? `${day}: ${setText(old)}` : null}</span>
           </div>
         )
       })}
-      {bad && <p className="err" role="alert">Tekrar sayısını gir. Kilo boşsa vücut ağırlığı (VA) sayılır.</p>}
-      <EntryFoot ex={ex} name={name} count={entry.sets.length} onAdd={addSet} onRemove={() => edit(e => ({ ...e, sets: e.sets.slice(0, -1) }))} />
+      {bad && <p className="err" role="alert">{entry.sets.find(s => s.id === bad)?.hold ? 'Çıktığın son basamağı gir.' : 'Tekrar sayısını gir.'} Kilo boşsa vücut ağırlığı (VA) sayılır.</p>}
+      <EntryFoot ex={ex} name={name} sets={entry.sets} onHolds={h => { setBad(null); edit(e => ({ ...e, sets: withHolds(e.sets, h).map(s => (s.reps ? s : { ...s, done: false })) })) }} onAdd={addSet} onRemove={() => edit(e => ({ ...e, sets: e.sets.slice(0, -1) }))} />
     </section>
   )
 }

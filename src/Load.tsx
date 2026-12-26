@@ -75,13 +75,35 @@ export function Stepper({ label, value, bump, onChange, inputMode, placeholder }
 }
 
 /** Set satırlarının başlığı: kilonun ne anlama geldiği makineye göre değişir. */
-export const SetHead = ({ ex, arms }: { ex?: Exercise; arms: boolean }) => (
-  <div className="row head"><span>Set</span><span>{ex && isAssisted(ex.id) ? 'Destek (kg)' : arms ? 'Tek taraf kg' : ex && isSided(ex) ? 'Toplam kg' : 'kg'}</span><span>{arms ? 'Taraf başı tekrar' : 'Tekrar'}</span><span /></div>
+export const SetHead = ({ ex, arms, sets }: { ex?: Exercise; arms: boolean; sets: { hold?: boolean }[] }) => (
+  <div className="row head"><span>Set</span><span>{ex && isAssisted(ex.id) ? 'Destek (kg)' : arms ? 'Tek taraf kg' : ex && isSided(ex) ? 'Toplam kg' : 'kg'}</span><span>{!sets.some(s => s.hold) ? (arms ? 'Taraf başı tekrar' : 'Tekrar') : sets.every(s => s.hold) ? 'Son basamak' : 'Tekrar / basamak'}</span><span /></div>
 )
 
-/** Set satırlarının altı: set sayısı ve makine ayarı. */
-export function EntryFoot({ ex, name, count, onAdd, onRemove, onArms }: { ex?: Exercise; name: string; count: number; onAdd: () => void; onRemove: () => void; onArms?: (arms: boolean) => void }) {
+/** Hangi setlerin beklemeli merdiven olduğunu seçtirir. */
+function HoldSheet({ name, sets, onSave, onClose }: { name: string; sets: { hold?: boolean }[]; onSave: (holds: boolean[]) => void; onClose: () => void }) {
+  const [holds, setHolds] = useState(() => sets.map(s => !!s.hold))
+  const all = holds.every(Boolean)
+  return (
+    <Sheet title="Beklemeli set" onClose={onClose}>
+      <p>{name}. 1 tekrar yapıp 1 saniye, 2 tekrar yapıp 2 saniye beklersin ve yapabildiğin yere kadar çıkarsın.</p>
+      <p>Kiloyu ve tamamladığın son basamağı yazman yeterli. 8'e kadar çıktıysan 8 yazarsın, uygulama 1 + 2 + … + 8 = 36 tekrar sayar.</p>
+      <div className="fld"><b>Hangi setler beklemeli?</b>
+        <div className="chips" role="group" aria-label="Hangi setler beklemeli?">
+          {holds.map((h, i) => <button key={i} aria-pressed={h} onClick={() => setHolds(x => x.map((y, j) => (j === i ? !y : y)))}>Set {i + 1}</button>)}
+          {holds.length > 1 && <button aria-pressed={all} onClick={() => setHolds(x => x.map(() => !all))}>Hepsi</button>}
+        </div>
+      </div>
+      <p className="hint">Türünü değiştirdiğin setin tekrar kutusu boşalır. Bir sonraki antrenmanda setler aynı türle gelir.</p>
+      <button className="btn" onClick={() => { onSave(holds); onClose() }}>Tamam</button>
+    </Sheet>
+  )
+}
+
+/** Set satırlarının altı: set sayısı, beklemeli setler ve makine ayarı. */
+export function EntryFoot({ ex, name, sets, onAdd, onRemove, onHolds, onArms }: { ex?: Exercise; name: string; sets: { hold?: boolean }[]; onAdd: () => void; onRemove: () => void; onHolds: (holds: boolean[]) => void; onArms?: (arms: boolean) => void }) {
   const [load, setLoad] = useState(false)
+  const [hold, setHold] = useState(false)
+  const count = sets.length
   return (
     <div className="mini">
       <div className="sets">
@@ -89,7 +111,9 @@ export function EntryFoot({ ex, name, count, onAdd, onRemove, onArms }: { ex?: E
         <span>{count} set</span>
         <button aria-label={`${name} set ekle`} onClick={onAdd}><Icon n="plus" /></button>
       </div>
+      <button aria-label={`${name} beklemeli set seç`} disabled={!count} onClick={() => setHold(true)}>Beklemeli</button>
       {ex && <button className="loadbtn" aria-label={`${name} ağırlık ayarı`} onClick={() => setLoad(true)}><Icon n="gear" />{ex.load?.list ? 'Kilo listesi' : `± ${fmtKg(stepOf(ex))} kg`}</button>}
+      {hold && <HoldSheet name={name} sets={sets} onSave={onHolds} onClose={() => setHold(false)} />}
       {load && ex && <LoadSheet ex={ex} onArms={onArms} onClose={() => setLoad(false)} />}
     </div>
   )

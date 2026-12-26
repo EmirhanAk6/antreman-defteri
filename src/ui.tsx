@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from './store.tsx'
 import { Thumb } from './Media.tsx'
 import { GROUPS } from './seed.ts'
-import { fmtKg, platesFor, searchKey } from './logic.ts'
+import { fmtKg, platesFor, searchKey, totalReps } from './logic.ts'
+import type { WorkoutSet } from './types.ts'
 import { findByDescription } from './find.ts'
 import { Describe, NewExercise } from './Describe.tsx'
 
@@ -72,6 +73,10 @@ export function plateText(kg: number, bar: number, machine?: boolean) {
     : plates.length ? 'Her tarafa ' + plates.map(fmtKg).join(' + ') : `Boş bar (${fmtKg(bar)} kg)`
   return text + (rest > 0 ? (machine ? `, plakayla ${fmtKg(rest)} kg eksik kalıyor` : ` (${fmtKg(rest)} kg eksik kalıyor)`) : '')
 }
+
+/** Beklemeli setin satır altı açıklaması; basamak yazılmadıysa ne yazılacağı. */
+export const holdText = (s: WorkoutSet | null, arms: boolean) => s
+  ? `Beklemeli: 1→${s.reps}, ${arms ? 'taraf başı' : 'toplam'} ${totalReps(s)} tekrar` : "Beklemeli: çıktığın son basamağı yaz. 8 tekrar + 8 sn'de bitirdiysen 8."
 
 /** Sağ ve sol ayrı yapılan setin açılımı. */
 export const armText = (kg: number, reps: number) => `Sağ ${reps} + sol ${reps} tekrar` + (kg ? `, set toplamı ${fmtKg(kg * reps * 2)} kg` : '')

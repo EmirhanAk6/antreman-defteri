@@ -14,7 +14,26 @@ export function parseSet(kg: string, reps: string): WorkoutSet | null {
   return { kg: k, reps: r }
 }
 
+/** Set kutularını türüyle birlikte okur. */
+export function readSet(s: { kg: string; reps: string; hold?: boolean }): WorkoutSet | null {
+  const v = parseSet(s.kg, s.reps)
+  return v && s.hold ? { ...v, hold: true } : v
+}
+
+/** Beklemeli sette 1 + 2 + … + son basamak, normal sette yazılan tekrar. */
+export const totalReps = (s: WorkoutSet) => (s.hold ? (s.reps * (s.reps + 1)) / 2 : s.reps)
+
+/** Türü değişen setin tekrarı silinir, çünkü 10 tekrar ile 10. basamak aynı şey değildir. */
+export const withHolds = <T extends { reps: string; hold?: boolean }>(sets: T[], holds: boolean[]): T[] =>
+  sets.map((s, i) => (!!s.hold === holds[i] ? s : { ...s, hold: holds[i], reps: '' }))
+
 export const fmtKg = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2, useGrouping: false })
+
+/** "10 × 8", beklemeli sette "10 × 1→8 beklemeli". */
+export function setText(s: WorkoutSet, arms = false) {
+  const kg = s.kg ? fmtKg(s.kg) : 'VA'
+  return s.hold ? `${kg} × 1→${s.reps} beklemeli${arms ? ' (her taraf)' : ''}` : `${kg} × ${arms ? `${s.reps}+${s.reps}` : s.reps}`
+}
 
 /** Tahmini tek tekrar maksimumu (Epley). */
 export const e1rm = (s: WorkoutSet) => (s.reps === 1 ? s.kg : s.kg * (1 + s.reps / 30))
@@ -25,7 +44,7 @@ export const isAssisted = (exerciseId: string) => ASSISTED.has(exerciseId)
 
 /** Destek ağırlığı kaldırılan yük olmadığı için toplama girmez. Tek tek yapılan set iki taraf için sayılır. */
 export const volume = (entries: Entry[]) =>
-  entries.filter(e => !isAssisted(e.exerciseId)).reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps * (e.arms ? 2 : 1), 0), 0)
+  entries.filter(e => !isAssisted(e.exerciseId)).reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * totalReps(s) * (e.arms ? 2 : 1), 0), 0)
 
 export const setCount = (entries: Entry[]) => entries.reduce((a, e) => a + e.sets.length, 0)
 
@@ -70,10 +89,11 @@ export const better = (a: WorkoutSet, b: WorkoutSet, assisted = false) =>
 export const best = (sets: WorkoutSet[], assisted = false) =>
   sets.reduce<WorkoutSet | null>((m, s) => (!m || better(s, m, assisted) ? s : m), null)
 
-/** Önceki kayıtları (ve bu antrenmandaki önceki setleri) geçiyorsa rekor. İlk seans sayılmaz. */
+/** Önceki kayıtları (ve bu antrenmandaki önceki setleri) geçiyorsa rekor. İlk seans sayılmaz. Beklemeli set yalnızca beklemeli setlerle karşılaştırılır. */
 export function isRecord(history: Session[], earlier: WorkoutSet[], s: WorkoutSet, assisted = false) {
-  const old = best(history.flatMap(h => h.sets), assisted)
-  return !!old && [old, ...earlier].every(x => better(s, x, assisted))
+  const same = (x: WorkoutSet) => !!x.hold === !!s.hold
+  const old = best(history.flatMap(h => h.sets).filter(same), assisted)
+  return !!old && [old, ...earlier.filter(same)].every(x => better(s, x, assisted))
 }
 
 /** Ağırlığı sağa ve sola plaka takılarak ayarlanan hazır hareketler; kullanıcı değiştirebilir. */
@@ -117,27 +137,28 @@ export function platesFor(total: number, bar: number) {
   return { plates, rest: Math.max(0, Math.round(rest * 1000) / 1000) }
 }
 
-/** Programa yazılan hedef önceliklidir, boş bırakılan alan son antrenmandan dolar. */
+/** Programa yazılan hedef önceliklidir, boş bırakılan alan son antrenmandan dolar. Hedef normal setler içindir, beklemeli set son seferki gibi gelir. */
 export function draftSets(ws: Workout[], exerciseId: string, count: number, target: { kg?: number; reps?: number } = {}) {
   const last = sessions(ws, exerciseId).at(-1)?.sets
   return Array.from({ length: count }, (_, i) => {
     const s = last && (last[i] ?? last[last.length - 1])
-    const kg = target.kg ?? s?.kg, reps = target.reps ?? s?.reps
-    return { id: uid(), kg: kg ? fmtKg(kg) : '', reps: reps ? String(reps) : '', done: false }
+    const t = s?.hold ? {} : target, kg = t.kg ?? s?.kg, reps = t.reps ?? s?.reps
+    return { id: uid(), kg: kg ? fmtKg(kg) : '', reps: reps ? String(reps) : '', done: false, ...(s?.hold ? { hold: true } : {}) }
   })
 }
 
-/** Yapılmış bir antrenmandan program: her hareketin en iyi seti hedef olur. */
+/** Yapılmış bir antrenmandan program: her hareketin en iyi normal seti hedef olur. Hepsi beklemeliyse hedef yazılmaz, setler son seferden gelir. */
 export const itemsFrom = (entries: Entry[]): TemplateItem[] =>
   entries.map(e => {
-    const b = best(e.sets, isAssisted(e.exerciseId))!
+    const b = best(e.sets.filter(s => !s.hold), isAssisted(e.exerciseId))
+    if (!b) return { exerciseId: e.exerciseId, sets: e.sets.length }
     return { exerciseId: e.exerciseId, sets: e.sets.length, ...(b.kg ? { kg: b.kg } : {}), reps: b.reps }
   })
 
 export function finishDraft(d: Draft, exercises: Exercise[]): Workout | null {
   const entries = d.entries.map(e => ({
     exerciseId: e.exerciseId, ...(isArms(exercises.find(x => x.id === e.exerciseId)) ? { arms: true } : {}),
-    sets: e.sets.filter(s => s.done).map(s => parseSet(s.kg, s.reps)).filter(s => s !== null),
+    sets: e.sets.filter(s => s.done).map(readSet).filter(s => s !== null),
   })).filter(e => e.sets.length)
   if (!entries.length) return null
   return { id: d.id, name: d.name, templateId: d.templateId, startedAt: d.startedAt, note: d.note.trim(), entries }
@@ -180,7 +201,7 @@ export function parseBackup(text: string): Omit<Data, 'active'> {
     arr(j.templates, t => obj(t) && str(t.id) && str(t.name) && num(t.order) &&
       arr(t.items, i => obj(i) && str(i.exerciseId) && num(i.sets) && (i.kg === undefined || num(i.kg)) && (i.reps === undefined || num(i.reps)))) &&
     arr(j.workouts, w => obj(w) && str(w.id) && str(w.name) && num(w.startedAt) && str(w.note) &&
-      arr(w.entries, e => obj(e) && str(e.exerciseId) && (e.arms === undefined || typeof e.arms === 'boolean') && arr(e.sets, s => obj(s) && num(s.kg) && num(s.reps))))
+      arr(w.entries, e => obj(e) && str(e.exerciseId) && (e.arms === undefined || typeof e.arms === 'boolean') && arr(e.sets, s => obj(s) && num(s.kg) && num(s.reps) && (s.hold === undefined || typeof s.hold === 'boolean'))))
   if (!ok) throw new Error('Yedek dosyası eksik veya bozuk.')
   const d = j as unknown as Omit<Data, 'active'>
   return { exercises: d.exercises, templates: d.templates, workouts: d.workouts, settings: d.settings as Settings }

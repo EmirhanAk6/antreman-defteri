@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.tsx'
-import { ExercisePicker, Icon, IconBtn, Sheet, armText, plateText } from './ui.tsx'
+import { ExercisePicker, Icon, IconBtn, Sheet, armText, holdText, plateText } from './ui.tsx'
 import { EntryFoot, SetHead, Stepper } from './Load.tsx'
-import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isArms, isAssisted, isSided, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, timeOnDay, uid, volume, weekStart, type Session } from './logic.ts'
-import type { Draft, Template, Workout } from './types.ts'
+import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isArms, isAssisted, isSided, itemsFrom, nextTemplateId, parseBackup, parseSet, readSet, sessions, setCount, setText, timeOnDay, totalReps, uid, volume, weekStart, withHolds, type Session } from './logic.ts'
+import type { Draft, Template, Workout, WorkoutSet } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
 import { MuscleShare } from './Body.tsx'
@@ -165,25 +165,25 @@ export function History({ onStart }: { onStart: () => void }) {
 
 function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
   const { data, saveWorkout, deleteWorkout, saveTemplate, say } = useStore()
-  const [edit, setEdit] = useState<{ id: string; arms: boolean; sets: { kg: string; reps: string }[] }[] | null>(null)
+  const [edit, setEdit] = useState<{ id: string; arms: boolean; sets: { kg: string; reps: string; hold?: boolean }[] }[] | null>(null)
   const [note, setNote] = useState(w.note)
   const [date, setDate] = useState(() => dayInput(w.startedAt))
   const at = date === dayInput(w.startedAt) ? w.startedAt : timeOnDay(date, data.workouts, Date.now())
   const [pick, setPick] = useState(false)
   const name = (id: string) => data.exercises.find(e => e.id === id)?.name ?? 'Silinmiş hareket'
-  const parsed = edit?.map(e => ({ exerciseId: e.id, arms: e.arms, sets: e.sets.map(s => parseSet(s.kg, s.reps)) }))
+  const parsed = edit?.map(e => ({ exerciseId: e.id, arms: e.arms, sets: e.sets.map(readSet) }))
   const valid = parsed?.every(e => e.sets.every(Boolean)) && parsed.some(e => e.sets.length)
   // Buradaki her set kaydedilir; o yüzden yeni hareket tek setle gelir, gerisi + ile.
-  const newSet = (id: string) => { const [s] = draftSets(before(data.workouts, w.startedAt), id, 1); return { kg: s.kg, reps: s.reps } }
+  const newSet = (id: string) => { const [s] = draftSets(before(data.workouts, w.startedAt), id, 1); return { kg: s.kg, reps: s.reps, hold: s.hold } }
   const addSet = (i: number) => setEdit(x => x!.map((e, a) => (a === i ? { ...e, sets: [...e.sets, e.sets.at(-1) ?? newSet(e.id)] } : e)))
   const change = (i: number, j: number, p: object | null) => setEdit(x => x!.map((e, a) => a !== i ? e : { ...e, sets: p ? e.sets.map((s, b) => (b === j ? { ...s, ...p } : s)) : e.sets.filter((_, b) => b !== j) }))
   return (
     <Sheet title={w.name} onClose={onClose}>
       <p>{day(w.startedAt, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</p>
       {!edit ? <>
-        {w.entries.map((e, i) => <div className="det" key={i}><b>{name(e.exerciseId)}</b><span>{e.sets.map(s => `${s.kg ? fmtKg(s.kg) : 'VA'} × ${e.arms ? `${s.reps}+${s.reps}` : s.reps}`).join('  ·  ')}</span></div>)}
+        {w.entries.map((e, i) => <div className="det" key={i}><b>{name(e.exerciseId)}</b><span>{e.sets.map(s => setText(s, e.arms)).join('  ·  ')}</span></div>)}
         {w.note && <p>Not: {w.note}</p>}
-        <button className="btn ghost" onClick={() => setEdit(w.entries.map(e => ({ id: e.exerciseId, arms: !!e.arms, sets: e.sets.map(s => ({ kg: s.kg ? fmtKg(s.kg) : '', reps: String(s.reps) })) })))}>Düzenle</button>
+        <button className="btn ghost" onClick={() => setEdit(w.entries.map(e => ({ id: e.exerciseId, arms: !!e.arms, sets: e.sets.map(s => ({ kg: s.kg ? fmtKg(s.kg) : '', reps: String(s.reps), hold: s.hold })) })))}>Düzenle</button>
         <button className="link" onClick={() => {
           const n = data.templates.filter(t => t.name === w.name || t.name.startsWith(w.name + ' ')).length, name = n ? `${w.name} ${n + 1}` : w.name
           saveTemplate({ id: uid(), name, order: Math.max(-1, ...data.templates.map(t => t.order)) + 1, items: itemsFrom(w.entries) })
@@ -200,25 +200,26 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
             <section className="entry" key={i}>
               <header><Thumb ex={ex} /><h3>{name(e.id)}</h3></header>
               {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
-              <SetHead ex={ex} arms={e.arms} />
+              <SetHead ex={ex} arms={e.arms} sets={e.sets} />
               {e.sets.map((s, j) => {
-                const n = `${name(e.id)} set ${j + 1}`, kg = parseSet(s.kg, '1')?.kg, v = parseSet(s.kg, s.reps)
+                const n = `${name(e.id)} set ${j + 1}`, kg = parseSet(s.kg, '1')?.kg, v = readSet(s)
                 return (
-                  <div className={'row' + (parseSet(s.kg, s.reps) ? '' : ' bad')} key={j}>
+                  <div className={'row' + (v ? '' : ' bad')} key={j}>
                     <span className="no">{j + 1}</span>
                     <Stepper label={`${n} kilo`} value={s.kg} bump={d => (ex ? bumpKg(s.kg, d, ex) : s.kg)} onChange={kg => change(i, j, { kg })} inputMode="decimal" placeholder="VA" />
-                    <Stepper label={`${n} tekrar`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(i, j, { reps })} inputMode="numeric" placeholder="0" />
+                    <Stepper label={`${n} ${s.hold ? 'son basamak' : 'tekrar'}`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(i, j, { reps })} inputMode="numeric" placeholder="0" />
                     <IconBtn n="x" label={`${n} sil`} onClick={() => change(i, j, null)} />
-                    <span className="old">{e.arms ? v && armText(v.kg, v.reps) : kg && (ex?.barbell || sided) ? plateText(kg, sided ? 0 : data.settings.barKg, sided) : null}</span>
+                    {s.hold && <span className="old">{holdText(v, e.arms)}</span>}
+                    <span className="old">{e.arms ? v && armText(v.kg, totalReps(v)) : kg && (ex?.barbell || sided) ? plateText(kg, sided ? 0 : data.settings.barKg, sided) : null}</span>
                   </div>
                 )
               })}
-              <EntryFoot ex={ex} name={name(e.id)} count={e.sets.length} onAdd={() => addSet(i)} onRemove={() => change(i, e.sets.length - 1, null)} onArms={setArms} />
+              <EntryFoot ex={ex} name={name(e.id)} sets={e.sets} onHolds={h => setEdit(x => x!.map((y, a) => (a === i ? { ...y, sets: withHolds(y.sets, h) } : y)))} onAdd={() => addSet(i)} onRemove={() => change(i, e.sets.length - 1, null)} onArms={setArms} />
               {ex && isArms(ex) !== e.arms && <button className="link" onClick={() => setArms(!e.arms)}>{e.arms ? 'Bu antrenmanda iki tarafla birlikte yaptım' : 'Bu antrenmanda da tek tek yaptım'}</button>}
             </section>
           )
         })}
-        {!valid && <p className="err" role="alert">En az bir set olmalı ve her sette tekrar sayısı yazmalı.</p>}
+        {!valid && <p className="err" role="alert">En az bir set olmalı ve her sette tekrar sayısı (beklemeli sette son basamak) yazmalı.</p>}
         <button className="btn ghost" onClick={() => setPick(true)}><Icon n="plus" />Hareket ekle</button>
         <label>Not<textarea id="edit-note" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
         <button className="btn" disabled={!valid || at === null} onClick={() => {
@@ -234,31 +235,41 @@ export function Progress() {
   const { data } = useStore()
   const used = data.exercises.filter(e => data.workouts.some(w => w.entries.some(x => x.exerciseId === e.id))).sort((a, b) => a.name.localeCompare(b.name, 'tr'))
   const [sel, setSel] = useState('')
-  const [mode, setMode] = useState<'kg' | 'rm'>('kg')
+  const [mode, setMode] = useState<'kg' | 'rm' | 'hold'>('kg')
   const id = used.some(e => e.id === sel) ? sel : (used.find(e => e.id === 'bench') ?? used[0])?.id
   if (!id) return <main className="page"><h1>İlerleme</h1><p className="empty">İlk antrenmanını bitirdiğinde hareketlerinin grafiği burada çıkacak.</p></main>
-  const ss = sessions(data.workouts, id), sets = ss.flatMap(s => s.sets)
+  const all = sessions(data.workouts, id), pickSets = (f: (s: WorkoutSet) => boolean) => all.map(s => ({ ...s, sets: s.sets.filter(f) })).filter(s => s.sets.length)
+  const normal = pickSets(s => !s.hold), holds = pickSets(s => !!s.hold)
+  const seg = !normal.length || (holds.length > 0 && mode === 'hold') ? 'hold' : mode === 'hold' ? 'kg' : mode
+  const ss = seg === 'hold' ? holds : normal, sets = ss.flatMap(s => s.sets)
   const assisted = isAssisted(id), body = sets.every(s => s.kg === 0)
-  const val = (s: Session) => body ? Math.max(...s.sets.map(x => x.reps)) : assisted ? Math.min(...s.sets.map(x => x.kg)) : mode === 'kg' ? Math.max(...s.sets.map(x => x.kg)) : Math.max(...s.sets.map(e1rm))
+  const val = (s: Session) => body || seg === 'hold' ? Math.max(...s.sets.map(x => x.reps)) : assisted ? Math.min(...s.sets.map(x => x.kg)) : seg === 'kg' ? Math.max(...s.sets.map(x => x.kg)) : Math.max(...s.sets.map(e1rm))
   const pts = ss.map(s => ({ at: s.at, v: Math.round(val(s) * 10) / 10 }))
   const top = best(sets, assisted)!, heavy = sets.reduce((a, b) => (b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps) ? b : a))
-  const unit = body ? 'tekrar' : 'kg', diff = pts.at(-1)!.v - pts[0].v
+  const unit = seg === 'hold' ? 'basamak' : body ? 'tekrar' : 'kg', diff = pts.at(-1)!.v - pts[0].v
+  // Kilo artınca basamak düşebilir; o yüzden beklemeli setlerin rekoru kilo kilo gösterilir.
+  const steps = [...new Set(sets.map(s => s.kg))].sort((a, b) => (assisted ? a - b : b - a)).slice(0, 6).map(kg => ({ kg, reps: Math.max(...sets.filter(s => s.kg === kg).map(s => s.reps)) }))
+  const segs: [typeof seg, string][] = [
+    ...(!normal.length ? [] : normal.every(s => s.sets.every(x => x.kg === 0)) ? [['kg', 'En çok tekrar']] : assisted ? [['kg', 'En az destek']] : [['kg', 'En ağır set'], ['rm', 'Tahmini 1RM']]) as [typeof seg, string][],
+    ...(holds.length ? [['hold', 'Beklemeli']] : []) as [typeof seg, string][],
+  ]
   return (
     <main className="page">
       <h1>İlerleme</h1>
       <label>Hareket<select id="prog-ex" value={id} onChange={e => setSel(e.target.value)}>{used.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
-      {!body && !assisted && <div className="seg" role="group" aria-label="Ölçü"><button aria-pressed={mode === 'kg'} onClick={() => setMode('kg')}>En ağır set</button><button aria-pressed={mode === 'rm'} onClick={() => setMode('rm')}>Tahmini 1RM</button></div>}
+      {segs.length > 1 && <div className="seg" style={{ gridTemplateColumns: `repeat(${segs.length},1fr)` }} role="group" aria-label="Ölçü">{segs.map(([k, t]) => <button key={k} aria-pressed={k === seg || (k === 'kg' && !segs.some(x => x[0] === seg))} onClick={() => setMode(k)}>{t}</button>)}</div>}
       <p className="lead"><strong>{fmtKg(pts.at(-1)!.v)} {unit}</strong>{pts.length > 1 && <> {diff === 0 ? 'ilk kayıtla aynı' : `ilk kayda göre ${diff > 0 ? '+' : '−'}${fmtKg(Math.abs(diff))} ${unit}`}</>}</p>
       <Chart pts={pts} unit={unit} />
       <h2>Rekorlar</h2>
       <dl className="recs">
-        {body ? <div><dt>En çok tekrar</dt><dd>{top.reps}</dd></div> : assisted ? <div><dt>En az destek</dt><dd>{fmtKg(top.kg)} kg × {top.reps}</dd></div> : <>
+        {seg === 'hold' ? steps.map(s => <div key={s.kg}><dt>{s.kg ? `${fmtKg(s.kg)} kg${assisted ? ' destek' : ''}` : 'Vücut ağırlığı'}</dt><dd>1→{s.reps}</dd></div>) : body ? <div><dt>En çok tekrar</dt><dd>{top.reps}</dd></div> : assisted ? <div><dt>En az destek</dt><dd>{fmtKg(top.kg)} kg × {top.reps}</dd></div> : <>
           <div><dt>En ağır set</dt><dd>{fmtKg(heavy.kg)} kg × {heavy.reps}</dd></div>
           <div><dt>Tahmini 1RM</dt><dd>{fmtKg(Math.round(e1rm(top) * 10) / 10)} kg</dd></div></>}
         <div><dt>Seans</dt><dd>{ss.length}</dd></div>
       </dl>
+      {seg === 'hold' && <p className="hint">Basamak, beklemeli sette tamamladığın en yüksek tekrar ve saniyedir. Bu setler en ağır set ve 1RM hesabına girmez.</p>}
       {assisted && !body && <p className="hint">Buradaki kilo makinenin verdiği destektir. Azaldıkça daha çok kendi ağırlığını çekiyorsun.</p>}
-      {!body && !assisted && <p className="hint">1RM, tek tekrarda kaldırabileceğin ağırlığın tahminidir (Epley formülü). 10 tekrarın üstünde sapması artar.</p>}
+      {!body && !assisted && seg !== 'hold' && <p className="hint">1RM, tek tekrarda kaldırabileceğin ağırlığın tahminidir (Epley formülü). 10 tekrarın üstünde sapması artar.</p>}
     </main>
   )
 }
