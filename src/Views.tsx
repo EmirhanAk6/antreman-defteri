@@ -166,9 +166,13 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
   const [note, setNote] = useState(w.note)
   const [date, setDate] = useState(() => dayInput(w.startedAt))
   const at = date === dayInput(w.startedAt) ? w.startedAt : timeOnDay(date, data.workouts, Date.now())
+  const [pick, setPick] = useState(false)
   const name = (id: string) => data.exercises.find(e => e.id === id)?.name ?? 'Silinmiş hareket'
   const parsed = edit?.map(e => ({ exerciseId: e.id, sets: e.sets.map(s => parseSet(s.kg, s.reps)) }))
   const valid = parsed?.every(e => e.sets.every(Boolean)) && parsed.some(e => e.sets.length)
+  // Buradaki her set kaydedilir; o yüzden yeni hareket tek setle gelir, gerisi "Set ekle" ile.
+  const newSet = (id: string) => { const [s] = draftSets(before(data.workouts, w.startedAt), id, 1); return { kg: s.kg, reps: s.reps } }
+  const addSet = (i: number) => setEdit(x => x!.map((e, a) => (a === i ? { ...e, sets: [...e.sets, e.sets.at(-1) ?? newSet(e.id)] } : e)))
   const change = (i: number, j: number, p: object | null) => setEdit(x => x!.map((e, a) => a !== i ? e : { ...e, sets: p ? e.sets.map((s, b) => (b === j ? { ...s, ...p } : s)) : e.sets.filter((_, b) => b !== j) }))
   return (
     <Sheet title={w.name} onClose={onClose}>
@@ -190,11 +194,14 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
             <input inputMode="decimal" aria-label={`${name(e.id)} set ${j + 1} kilo`} placeholder="VA" value={s.kg} onChange={x => change(i, j, { kg: x.target.value })} /><span>kg ×</span>
             <input inputMode="numeric" aria-label={`${name(e.id)} set ${j + 1} tekrar`} value={s.reps} onChange={x => change(i, j, { reps: x.target.value })} />
             <IconBtn n="x" label={`${name(e.id)} set ${j + 1} sil`} onClick={() => change(i, j, null)} />
-          </div>))}</div>)}
+          </div>))}<div className="mini"><button aria-label={`${name(e.id)} set ekle`} onClick={() => addSet(i)}>Set ekle</button></div></div>)}
+        {!valid && <p className="err" role="alert">En az bir set olmalı ve her sette tekrar sayısı yazmalı.</p>}
+        <button className="btn ghost" onClick={() => setPick(true)}><Icon n="plus" />Hareket ekle</button>
         <label>Not<textarea id="edit-note" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
         <button className="btn" disabled={!valid || at === null} onClick={() => {
           saveWorkout({ ...w, startedAt: at!, note: note.trim(), entries: parsed!.map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(s => s !== null) })).filter(e => e.sets.length) }); onClose()
         }}>Değişiklikleri kaydet</button>
+        {pick && <ExercisePicker onClose={() => setPick(false)} onPick={id => { setEdit(x => [...x!, { id, sets: [newSet(id)] }]); setPick(false) }} />}
       </>}
     </Sheet>
   )
