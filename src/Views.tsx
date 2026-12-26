@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.tsx'
-import { ExercisePicker, Icon, IconBtn, Sheet, plateText } from './ui.tsx'
+import { ExercisePicker, Icon, IconBtn, Sheet, armText, plateText } from './ui.tsx'
 import { EntryFoot, SetHead, Stepper } from './Load.tsx'
-import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isAssisted, isSided, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, timeOnDay, uid, volume, weekStart, type Session } from './logic.ts'
+import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isArms, isAssisted, isSided, itemsFrom, nextTemplateId, parseBackup, parseSet, sessions, setCount, timeOnDay, uid, volume, weekStart, type Session } from './logic.ts'
 import type { Draft, Template, Workout } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
@@ -163,13 +163,13 @@ export function History({ onStart }: { onStart: () => void }) {
 
 function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
   const { data, saveWorkout, deleteWorkout, saveTemplate, say } = useStore()
-  const [edit, setEdit] = useState<{ id: string; sets: { kg: string; reps: string }[] }[] | null>(null)
+  const [edit, setEdit] = useState<{ id: string; arms: boolean; sets: { kg: string; reps: string }[] }[] | null>(null)
   const [note, setNote] = useState(w.note)
   const [date, setDate] = useState(() => dayInput(w.startedAt))
   const at = date === dayInput(w.startedAt) ? w.startedAt : timeOnDay(date, data.workouts, Date.now())
   const [pick, setPick] = useState(false)
   const name = (id: string) => data.exercises.find(e => e.id === id)?.name ?? 'Silinmiş hareket'
-  const parsed = edit?.map(e => ({ exerciseId: e.id, sets: e.sets.map(s => parseSet(s.kg, s.reps)) }))
+  const parsed = edit?.map(e => ({ exerciseId: e.id, arms: e.arms, sets: e.sets.map(s => parseSet(s.kg, s.reps)) }))
   const valid = parsed?.every(e => e.sets.every(Boolean)) && parsed.some(e => e.sets.length)
   // Buradaki her set kaydedilir; o yüzden yeni hareket tek setle gelir, gerisi + ile.
   const newSet = (id: string) => { const [s] = draftSets(before(data.workouts, w.startedAt), id, 1); return { kg: s.kg, reps: s.reps } }
@@ -179,9 +179,9 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
     <Sheet title={w.name} onClose={onClose}>
       <p>{day(w.startedAt, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</p>
       {!edit ? <>
-        {w.entries.map((e, i) => <div className="det" key={i}><b>{name(e.exerciseId)}</b><span>{e.sets.map(s => `${s.kg ? fmtKg(s.kg) : 'VA'} × ${s.reps}`).join('  ·  ')}</span></div>)}
+        {w.entries.map((e, i) => <div className="det" key={i}><b>{name(e.exerciseId)}</b><span>{e.sets.map(s => `${s.kg ? fmtKg(s.kg) : 'VA'} × ${e.arms ? `${s.reps}+${s.reps}` : s.reps}`).join('  ·  ')}</span></div>)}
         {w.note && <p>Not: {w.note}</p>}
-        <button className="btn ghost" onClick={() => setEdit(w.entries.map(e => ({ id: e.exerciseId, sets: e.sets.map(s => ({ kg: s.kg ? fmtKg(s.kg) : '', reps: String(s.reps) })) })))}>Düzenle</button>
+        <button className="btn ghost" onClick={() => setEdit(w.entries.map(e => ({ id: e.exerciseId, arms: !!e.arms, sets: e.sets.map(s => ({ kg: s.kg ? fmtKg(s.kg) : '', reps: String(s.reps) })) })))}>Düzenle</button>
         <button className="link" onClick={() => {
           const n = data.templates.filter(t => t.name === w.name || t.name.startsWith(w.name + ' ')).length, name = n ? `${w.name} ${n + 1}` : w.name
           saveTemplate({ id: uid(), name, order: Math.max(-1, ...data.templates.map(t => t.order)) + 1, items: itemsFrom(w.entries) })
@@ -191,25 +191,27 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
       </> : <>
         <DateField id="edit-date" value={date} bad={at === null} onChange={setDate} />
         {edit.map((e, i) => {
-          const ex = data.exercises.find(x => x.id === e.id), sided = !!ex && isSided(ex)
+          const ex = data.exercises.find(x => x.id === e.id), sided = !!ex && isSided(ex) && !e.arms
+          const setArms = (arms: boolean) => setEdit(x => x!.map((y, a) => (a === i ? { ...y, arms } : y)))
           return (
             <section className="entry" key={i}>
               <header><Thumb ex={ex} /><h3>{name(e.id)}</h3></header>
               {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
-              <SetHead ex={ex} />
+              <SetHead ex={ex} arms={e.arms} />
               {e.sets.map((s, j) => {
-                const n = `${name(e.id)} set ${j + 1}`, kg = parseSet(s.kg, '1')?.kg
+                const n = `${name(e.id)} set ${j + 1}`, kg = parseSet(s.kg, '1')?.kg, v = parseSet(s.kg, s.reps)
                 return (
                   <div className={'row' + (parseSet(s.kg, s.reps) ? '' : ' bad')} key={j}>
                     <span className="no">{j + 1}</span>
                     <Stepper label={`${n} kilo`} value={s.kg} bump={d => (ex ? bumpKg(s.kg, d, ex) : s.kg)} onChange={kg => change(i, j, { kg })} inputMode="decimal" placeholder="VA" />
                     <Stepper label={`${n} tekrar`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(i, j, { reps })} inputMode="numeric" placeholder="0" />
                     <IconBtn n="x" label={`${n} sil`} onClick={() => change(i, j, null)} />
-                    <span className="old">{kg && (ex?.barbell || sided) ? plateText(kg, sided ? 0 : data.settings.barKg, sided) : null}</span>
+                    <span className="old">{e.arms ? v && armText(v.kg, v.reps) : kg && (ex?.barbell || sided) ? plateText(kg, sided ? 0 : data.settings.barKg, sided) : null}</span>
                   </div>
                 )
               })}
-              <EntryFoot ex={ex} name={name(e.id)} count={e.sets.length} onAdd={() => addSet(i)} onRemove={() => change(i, e.sets.length - 1, null)} />
+              <EntryFoot ex={ex} name={name(e.id)} count={e.sets.length} onAdd={() => addSet(i)} onRemove={() => change(i, e.sets.length - 1, null)} onArms={setArms} />
+              {ex && isArms(ex) !== e.arms && <button className="link" onClick={() => setArms(!e.arms)}>{e.arms ? 'Bu antrenmanda iki tarafla birlikte yaptım' : 'Bu antrenmanda da tek tek yaptım'}</button>}
             </section>
           )
         })}
@@ -217,9 +219,9 @@ function Detail({ w, onClose }: { w: Workout; onClose: () => void }) {
         <button className="btn ghost" onClick={() => setPick(true)}><Icon n="plus" />Hareket ekle</button>
         <label>Not<textarea id="edit-note" rows={2} value={note} onChange={e => setNote(e.target.value)} /></label>
         <button className="btn" disabled={!valid || at === null} onClick={() => {
-          saveWorkout({ ...w, startedAt: at!, note: note.trim(), entries: parsed!.map(e => ({ exerciseId: e.exerciseId, sets: e.sets.filter(s => s !== null) })).filter(e => e.sets.length) }); onClose()
+          saveWorkout({ ...w, startedAt: at!, note: note.trim(), entries: parsed!.map(e => ({ exerciseId: e.exerciseId, ...(e.arms ? { arms: true } : {}), sets: e.sets.filter(s => s !== null) })).filter(e => e.sets.length) }); onClose()
         }}>Değişiklikleri kaydet</button>
-        {pick && <ExercisePicker onClose={() => setPick(false)} onPick={id => { setEdit(x => [...x!, { id, sets: [newSet(id)] }]); setPick(false) }} />}
+        {pick && <ExercisePicker onClose={() => setPick(false)} onPick={id => { setEdit(x => [...x!, { id, arms: isArms(data.exercises.find(e => e.id === id)), sets: [newSet(id)] }]); setPick(false) }} />}
       </>}
     </Sheet>
   )

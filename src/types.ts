@@ -1,15 +1,17 @@
 /**
  * Kullanıcının makinesi. Yazılan kilo her zaman toplamdır; `sides` yalnızca her tarafa düşeni gösterir.
  * `list` varsa + ve − o kilolar arasında gezer, yoksa `step` kadar değiştirir.
+ * `arms`: sağ ve sol ayrı ayrı çalışır; kilo tek dumbbell, tekrar bir taraf içindir. `sides` ile birlikte olmaz.
  */
-export type Load = { sides?: boolean; step?: number; list?: number[]; note?: string }
+export type Load = { sides?: boolean; arms?: boolean; step?: number; list?: number[]; note?: string }
 /** desc: kullanıcının kendi hareketini anlattığı metin; anlatarak aramada da kullanılır. */
 export type Exercise = { id: string; name: string; group: string; barbell?: boolean; archived?: boolean; load?: Load; desc?: string }
 /** kg ve reps isteğe bağlı hedeftir; boşsa son antrenmandaki değerler gelir. */
 export type TemplateItem = { exerciseId: string; sets: number; kg?: number; reps?: number }
 export type Template = { id: string; name: string; order: number; items: TemplateItem[] }
 export type WorkoutSet = { kg: number; reps: number }
-export type Entry = { exerciseId: string; sets: WorkoutSet[] }
+/** `arms` kayıt anındaki ayardır; ayar sonradan değişse de bu kaydın toplamı değişmez. */
+export type Entry = { exerciseId: string; sets: WorkoutSet[]; arms?: boolean }
 export type Workout = {
   id: string; name: string; templateId?: string
   startedAt: number; note: string; entries: Entry[]

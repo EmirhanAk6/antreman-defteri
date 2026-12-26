@@ -23,9 +23,9 @@ export const e1rm = (s: WorkoutSet) => (s.reps === 1 ? s.kg : s.kg * (1 + s.reps
 const ASSISTED = new Set(['pullup-assisted'])
 export const isAssisted = (exerciseId: string) => ASSISTED.has(exerciseId)
 
-/** Destek ağırlığı kaldırılan yük olmadığı için toplama girmez. */
+/** Destek ağırlığı kaldırılan yük olmadığı için toplama girmez. Tek tek yapılan set iki taraf için sayılır. */
 export const volume = (entries: Entry[]) =>
-  entries.filter(e => !isAssisted(e.exerciseId)).reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps, 0), 0)
+  entries.filter(e => !isAssisted(e.exerciseId)).reduce((a, e) => a + e.sets.reduce((b, s) => b + s.kg * s.reps * (e.arms ? 2 : 1), 0), 0)
 
 export const setCount = (entries: Entry[]) => entries.reduce((a, e) => a + e.sets.length, 0)
 
@@ -79,6 +79,8 @@ export function isRecord(history: Session[], earlier: WorkoutSet[], s: WorkoutSe
 /** Ağırlığı sağa ve sola plaka takılarak ayarlanan hazır hareketler; kullanıcı değiştirebilir. */
 const SIDED = new Set(['row-plate'])
 export const isSided = (e: Exercise) => !e.barbell && !isAssisted(e.id) && (e.load?.sides ?? SIDED.has(e.id))
+/** Sağ ve sol ayrı ayrı çalışan hareket. */
+export const isArms = (e?: Exercise) => !!e?.load?.arms && !isSided(e) && !isAssisted(e.id)
 /** Plakalı makinede 5 kg, her tarafa 2,5 kg demektir. */
 export const stepOf = (e: Exercise) => e.load?.step ?? (isSided(e) ? 5 : 2.5)
 
@@ -132,9 +134,9 @@ export const itemsFrom = (entries: Entry[]): TemplateItem[] =>
     return { exerciseId: e.exerciseId, sets: e.sets.length, ...(b.kg ? { kg: b.kg } : {}), reps: b.reps }
   })
 
-export function finishDraft(d: Draft): Workout | null {
+export function finishDraft(d: Draft, exercises: Exercise[]): Workout | null {
   const entries = d.entries.map(e => ({
-    exerciseId: e.exerciseId,
+    exerciseId: e.exerciseId, ...(isArms(exercises.find(x => x.id === e.exerciseId)) ? { arms: true } : {}),
     sets: e.sets.filter(s => s.done).map(s => parseSet(s.kg, s.reps)).filter(s => s !== null),
   })).filter(e => e.sets.length)
   if (!entries.length) return null
@@ -163,7 +165,7 @@ const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinit
 const arr = (x: unknown, f: (y: unknown) => boolean) => Array.isArray(x) && x.every(f)
 
 const loadOk = (l: unknown) => l === undefined || (obj(l) &&
-  (l.sides === undefined || typeof l.sides === 'boolean') && (l.step === undefined || (num(l.step) && l.step > 0)) &&
+  [l.sides, l.arms].every(x => x === undefined || typeof x === 'boolean') && (l.step === undefined || (num(l.step) && l.step > 0)) &&
   (l.list === undefined || (arr(l.list, num) && (l.list as number[]).length > 1)) && (l.note === undefined || str(l.note)))
 
 /** Yedek dosyasını doğrular. Bozuksa hata fırlatır, mevcut veriye dokunulmaz. */
@@ -176,7 +178,7 @@ export function parseBackup(text: string): Omit<Data, 'active'> {
     arr(j.templates, t => obj(t) && str(t.id) && str(t.name) && num(t.order) &&
       arr(t.items, i => obj(i) && str(i.exerciseId) && num(i.sets) && (i.kg === undefined || num(i.kg)) && (i.reps === undefined || num(i.reps)))) &&
     arr(j.workouts, w => obj(w) && str(w.id) && str(w.name) && num(w.startedAt) && str(w.note) &&
-      arr(w.entries, e => obj(e) && str(e.exerciseId) && arr(e.sets, s => obj(s) && num(s.kg) && num(s.reps))))
+      arr(w.entries, e => obj(e) && str(e.exerciseId) && (e.arms === undefined || typeof e.arms === 'boolean') && arr(e.sets, s => obj(s) && num(s.kg) && num(s.reps))))
   if (!ok) throw new Error('Yedek dosyası eksik veya bozuk.')
   const d = j as unknown as Omit<Data, 'active'>
   return { exercises: d.exercises, templates: d.templates, workouts: d.workouts, settings: d.settings as Settings }
