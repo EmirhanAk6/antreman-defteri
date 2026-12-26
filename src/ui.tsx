@@ -64,16 +64,24 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (id: string) => vo
   )
 }
 
-/** Barın (veya plakalı makinenin) bir tarafındaki plakalar, yarışma plakası renkleriyle. */
-export function Bar({ kg, bar, machine }: { kg: number; bar: number; machine?: boolean }) {
+/** Her tarafa ne takılacağı. Bardan hafif kiloda null. */
+export function plateText(kg: number, bar: number, machine?: boolean) {
   const { plates, rest } = platesFor(kg, bar)
   if (kg < bar) return null
   const text = machine ? `Her tarafa ${fmtKg(kg / 2)} kg` + (plates.length > 1 ? ` (${plates.map(fmtKg).join(' + ')})` : '')
     : plates.length ? 'Her tarafa ' + plates.map(fmtKg).join(' + ') : `Boş bar (${fmtKg(bar)} kg)`
+  return text + (rest > 0 ? (machine ? `, plakayla ${fmtKg(rest)} kg eksik kalıyor` : ` (${fmtKg(rest)} kg eksik kalıyor)`) : '')
+}
+
+/** Barın (veya plakalı makinenin) bir tarafındaki plakalar, yarışma plakası renkleriyle. */
+export function Bar({ kg, bar, machine }: { kg: number; bar: number; machine?: boolean }) {
+  const text = plateText(kg, bar, machine)
+  if (!text) return null
+  const { plates } = platesFor(kg, bar)
   return (
     <div className="bar">
       <div className="rod" aria-hidden="true"><i className="collar" />{plates.map((p, i) => <i key={i} className={'pl p' + String(p).replace('.', '_')} />)}</div>
-      <span>{text}{rest > 0 && (machine ? `, plakayla ${fmtKg(rest)} kg eksik kalıyor` : ` (${fmtKg(rest)} kg eksik kalıyor)`)}</span>
+      <span>{text}</span>
     </div>
   )
 }

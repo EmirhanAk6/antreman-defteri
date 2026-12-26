@@ -2,27 +2,15 @@ import { useState } from 'react'
 import { useStore } from './store.tsx'
 import { Bar, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
 import { Thumb } from './Media.tsx'
-import { LoadSheet } from './Load.tsx'
-import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, fmtKg, isAssisted, isRecord, isSided, parseSet, sessions, stepOf, uid } from './logic.ts'
+import { EntryFoot, SetHead, Stepper } from './Load.tsx'
+import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, fmtKg, isAssisted, isRecord, isSided, parseSet, sessions, uid } from './logic.ts'
 import type { DraftEntry, DraftSet } from './types.ts'
-
-type StepperProps = { label: string; value: string; bump: (dir: 1 | -1) => string; onChange: (v: string) => void; inputMode: 'decimal' | 'numeric'; placeholder: string }
-function Stepper({ label, value, bump, onChange, inputMode, placeholder }: StepperProps) {
-  const less = bump(-1), more = bump(1)
-  return (
-    <div className="step">
-      <button aria-label={`${label} azalt`} disabled={less === value} onClick={() => onChange(less)}><Icon n="minus" /></button>
-      <input inputMode={inputMode} autoComplete="off" aria-label={label} placeholder={placeholder} value={value} onFocus={e => e.target.select()} onChange={e => onChange(e.target.value)} />
-      <button aria-label={`${label} artır`} disabled={more === value} onClick={() => onChange(more)}><Icon n="plus" /></button>
-    </div>
-  )
-}
 
 function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; count: number }) {
   const { data, updateActive, say } = useStore()
   const [bad, setBad] = useState<string | null>(null)
-  const [load, setLoad] = useState(false)
   const ex = data.exercises.find(e => e.id === entry.exerciseId)
+  const name = ex?.name ?? 'Silinmiş hareket'
   const earlier = before(data.workouts, data.active!.startedAt)
   const past = sessions(earlier, entry.exerciseId), last = past.at(-1)
   const day = last && new Date(last.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
@@ -60,14 +48,14 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
     <section className="entry">
       <header>
         <Thumb ex={ex} />
-        <h2>{ex?.name ?? 'Silinmiş hareket'}</h2>
+        <h2>{name}</h2>
         <IconBtn n="up" label={`${ex?.name} yukarı`} onClick={() => move(-1)} disabled={index === 0} />
         <IconBtn n="down" label={`${ex?.name} aşağı`} onClick={() => move(1)} disabled={index === count - 1} />
         <IconBtn n="x" label={`${ex?.name} çıkar`} onClick={removeEntry} />
       </header>
       {ex?.barbell && kg ? <Bar kg={kg} bar={data.settings.barKg} /> : ex && isSided(ex) && kg ? <Bar kg={kg} bar={0} machine /> : null}
       {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
-      <div className="row head"><span>Set</span><span>{isAssisted(entry.exerciseId) ? 'Destek (kg)' : ex && isSided(ex) ? 'Toplam kg' : 'kg'}</span><span>Tekrar</span><span /></div>
+      <SetHead ex={ex} />
       {entry.sets.map((s, i) => {
         const v = s.done ? parseSet(s.kg, s.reps) : null, old = last?.sets[i], n = `${ex?.name} set ${i + 1}`
         return (
@@ -81,15 +69,7 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
         )
       })}
       {bad && <p className="err" role="alert">Tekrar sayısını gir. Kilo boşsa vücut ağırlığı (VA) sayılır.</p>}
-      <div className="mini">
-        <div className="sets">
-          <button aria-label={`${ex?.name} son seti sil`} disabled={entry.sets.length < 2} onClick={() => edit(e => ({ ...e, sets: e.sets.slice(0, -1) }))}><Icon n="minus" /></button>
-          <span>{entry.sets.length} set</span>
-          <button aria-label={`${ex?.name} set ekle`} onClick={addSet}><Icon n="plus" /></button>
-        </div>
-        {ex && <button className="loadbtn" aria-label={`${ex.name} ağırlık ayarı`} onClick={() => setLoad(true)}><Icon n="gear" />{ex.load?.list ? 'Kilo listesi' : `± ${fmtKg(stepOf(ex))} kg`}</button>}
-      </div>
-      {load && ex && <LoadSheet ex={ex} onClose={() => setLoad(false)} />}
+      <EntryFoot ex={ex} name={name} count={entry.sets.length} onAdd={addSet} onRemove={() => edit(e => ({ ...e, sets: e.sets.slice(0, -1) }))} />
     </section>
   )
 }

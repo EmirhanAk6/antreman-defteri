@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from './store.tsx'
-import { Sheet } from './ui.tsx'
+import { Icon, Sheet } from './ui.tsx'
 import { bumpKg, fmtKg, isAssisted, isSided, parseList, parseSet, sessions, stepOf } from './logic.ts'
 import type { Exercise, Load } from './types.ts'
 
@@ -55,5 +55,39 @@ export function LoadSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }
       <label>Makine notu<textarea id="load-note" rows={2} placeholder="Örneğin koltuk 4. delikte, göğüs desteği en önde" value={note} onChange={e => setNote(e.target.value)} /></label>
       <button className="btn" disabled={!valid} onClick={() => { saveExercise({ ...ex, load }); onClose(); say('Makine ayarı kaydedildi.') }}>Kaydet</button>
     </Sheet>
+  )
+}
+
+type StepperProps = { label: string; value: string; bump: (dir: 1 | -1) => string; onChange: (v: string) => void; inputMode: 'decimal' | 'numeric'; placeholder: string }
+/** Ortasına yazılabilen − + kutusu. */
+export function Stepper({ label, value, bump, onChange, inputMode, placeholder }: StepperProps) {
+  const less = bump(-1), more = bump(1)
+  return (
+    <div className="step">
+      <button aria-label={`${label} azalt`} disabled={less === value} onClick={() => onChange(less)}><Icon n="minus" /></button>
+      <input inputMode={inputMode} autoComplete="off" aria-label={label} placeholder={placeholder} value={value} onFocus={e => e.target.select()} onChange={e => onChange(e.target.value)} />
+      <button aria-label={`${label} artır`} disabled={more === value} onClick={() => onChange(more)}><Icon n="plus" /></button>
+    </div>
+  )
+}
+
+/** Set satırlarının başlığı: kilonun ne anlama geldiği makineye göre değişir. */
+export const SetHead = ({ ex }: { ex?: Exercise }) => (
+  <div className="row head"><span>Set</span><span>{ex && isAssisted(ex.id) ? 'Destek (kg)' : ex && isSided(ex) ? 'Toplam kg' : 'kg'}</span><span>Tekrar</span><span /></div>
+)
+
+/** Set satırlarının altı: set sayısı ve makine ayarı. */
+export function EntryFoot({ ex, name, count, onAdd, onRemove }: { ex?: Exercise; name: string; count: number; onAdd: () => void; onRemove: () => void }) {
+  const [load, setLoad] = useState(false)
+  return (
+    <div className="mini">
+      <div className="sets">
+        <button aria-label={`${name} son seti sil`} disabled={count < 2} onClick={onRemove}><Icon n="minus" /></button>
+        <span>{count} set</span>
+        <button aria-label={`${name} set ekle`} onClick={onAdd}><Icon n="plus" /></button>
+      </div>
+      {ex && <button className="loadbtn" aria-label={`${name} ağırlık ayarı`} onClick={() => setLoad(true)}><Icon n="gear" />{ex.load?.list ? 'Kilo listesi' : `± ${fmtKg(stepOf(ex))} kg`}</button>}
+      {load && ex && <LoadSheet ex={ex} onClose={() => setLoad(false)} />}
+    </div>
   )
 }
