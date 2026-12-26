@@ -60,3 +60,6 @@ a{color:var(--act)}a.btn{color:#fff;text-decoration:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--soft);font-weight:600}.chips [aria-pressed=true]{background:var(--blue);color:#fff}
 .grp{border-top:1px solid var(--line)}.grp summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;font:600 22px/1.1 var(--num);list-style:none}.grp summary::-webkit-details-marker{display:none}.grp summary small{flex:1;color:var(--mut);font:14px system-ui,-apple-system,sans-serif}.grp summary::after{content:'+';font-size:26px;color:var(--mut)}.grp[open] summary::after{content:'−'}
+
+.ask{display:grid;gap:10px;background:var(--soft);border-radius:12px;padding:14px}.ask .chips button{background:var(--bg);border:1.5px solid var(--line)}.ask .chips .skip{background:none;border-color:transparent;color:var(--act)}
+.found{display:grid;gap:4px}.opt{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}.opt>div{flex:1}.opt p{font-size:14px;line-height:1.35}.opt mark{background:none;color:var(--ink);font-weight:650}.opt .thumb{width:84px;height:84px}

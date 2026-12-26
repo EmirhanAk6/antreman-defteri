@@ -1,4 +1,5 @@
-export type Exercise = { id: string; name: string; group: string; barbell?: boolean; archived?: boolean }
+/** desc: kullanıcının kendi hareketini anlattığı metin; anlatarak aramada da kullanılır. */
+export type Exercise = { id: string; name: string; group: string; barbell?: boolean; archived?: boolean; desc?: string }
 /** kg ve reps isteğe bağlı hedeftir; boşsa son antrenmandaki değerler gelir. */
 export type TemplateItem = { exerciseId: string; sets: number; kg?: number; reps?: number }
 export type Template = { id: string; name: string; order: number; items: TemplateItem[] }

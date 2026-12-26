@@ -108,6 +108,7 @@ function ExerciseInfo({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
     <Sheet title={ex.name} onClose={onClose}>
       {p ? <Motion p={p} name={ex.name} /> : <p>Bu hareketin hazır çizimi yok. Videodan bakabilir veya kendi fotoğrafını ekleyebilirsin.</p>}
       {p && NOTES[ex.id] && <p className="hint">{NOTES[ex.id]}</p>}
+      {ex.desc && <p>Senin tarifin: {ex.desc}</p>}
       <a className="btn" href={youtube(ex.name)} target="_blank" rel="noopener noreferrer"><Icon n="play" />YouTube'da videolarını bul</a>
       <h3>Benim fotoğraf ve videolarım</h3>
       {items.length > 0 && <div className="gallery">{items.map(m => <Item key={m.id} m={m} onRemove={() => drop(m)} />)}</div>}
