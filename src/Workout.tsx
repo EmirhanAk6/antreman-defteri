@@ -111,7 +111,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
           : done < all.length ? `${done} set kaydedilecek. İşaretlemediğin ${all.length - done} set kaydedilmeyecek.` : `${done} setin tamamı kaydedilecek.`}</p>
         <button className="btn" disabled={!done} onClick={save}>Kaydet ve bitir</button>
       </Sheet>}
-      {ask === 'cancel' && <Sheet top title="Antrenman iptal edilsin mi?" onClose={() => setAsk(null)}>
+      {ask === 'cancel' && <Sheet title="Antrenman iptal edilsin mi?" onClose={() => setAsk(null)}>
         <p>Bu antrenmanda girdiğin setler kaydedilmeyecek.</p>
         <button className="btn red" onClick={cancel}>Kaydetmeden çık</button>
       </Sheet>}
