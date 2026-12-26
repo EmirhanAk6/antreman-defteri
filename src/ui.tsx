@@ -25,11 +25,11 @@ export const IconBtn = ({ n, label, onClick, disabled }: { n: string; label: str
   <button className="ib" aria-label={label} onClick={onClick} disabled={disabled}><Icon n={n} /></button>
 )
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, top, onClose, children }: { title: string; top?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current?.showModal() }, [])
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={'sheet' + (top ? ' top' : '')} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => e.target === ref.current && onClose()}>
       <div className="sheet-in"><header><h2>{title}</h2><IconBtn n="x" label="Kapat" onClick={onClose} /></header>{children}</div>
     </dialog>
   )

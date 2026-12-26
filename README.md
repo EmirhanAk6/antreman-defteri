@@ -25,7 +25,7 @@ npm run build     # çıktı: dist/
 - `src/db.ts` IndexedDB. Sunucu senkronu eklenecekse yer burası.
 - `src/store.tsx` uygulama durumu
 - `src/Workout.tsx` süren antrenman, `src/Views.tsx` diğer ekranlar
-- `src/Load.tsx` hareketin makine ayarı (kademe, kilo listesi, sağ-sol plaka, tek tek, not)
+- `src/Load.tsx` hareketin makine ayarı (kademe, kilo listesi, sağ-sol plaka, tek tek, beklemeli setler, not)
 - `src/seed.ts` hazır hareketler ve programlar
 
 Beklemeli set (`WorkoutSet.hold`): 1 tekrar + 1 sn, 2 tekrar + 2 sn… diye çıkılan merdiven. `reps` son basamaktır, süre tutulmaz. Tekrar toplayan her hesap `totalReps` kullanmalı; rekor ve 1RM'de normal setlerle karıştırılmaz.

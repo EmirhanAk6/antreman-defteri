@@ -93,7 +93,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
     <div className="active">
       <header className="ahead">
         <div><h1>{a.name}</h1><p>{dayInput(a.startedAt) !== dayInput(Date.now()) && `${new Date(a.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} · `}{done}/{all.length} set tamam</p></div>
-        <button className="btn light" onClick={() => setAsk('finish')}>Bitir</button>
+        <button className="btn light" onClick={() => setAsk('finish')}>Antrenmanı bitir</button>
       </header>
       <main>
         {a.entries.map((e, i) => <EntryCard key={e.id} entry={e} index={i} count={a.entries.length} />)}
@@ -106,7 +106,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
         updateActive(d => ({ ...d, entries: [...d.entries, { id: uid(), exerciseId: id, sets: draftSets(before(data.workouts, a.startedAt), id, 3) }] }))
         setPick(false)
       }} />}
-      {ask === 'finish' && <Sheet title="Antrenmanı bitir" onClose={() => setAsk(null)}>
+      {ask === 'finish' && <Sheet top title="Antrenmanı bitir" onClose={() => setAsk(null)}>
         <p>{done === 0 ? 'Henüz işaretlenmiş set yok. Yaptığın setleri ✓ ile işaretle, yalnızca onlar kaydedilir.'
           : done < all.length ? `${done} set kaydedilecek. İşaretlemediğin ${all.length - done} set kaydedilmeyecek.` : `${done} setin tamamı kaydedilecek.`}</p>
         <button className="btn" disabled={!done} onClick={save}>Kaydet ve bitir</button>
