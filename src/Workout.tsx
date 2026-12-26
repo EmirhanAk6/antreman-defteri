@@ -93,14 +93,14 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
     <div className="active">
       <header className="ahead">
         <div><h1>{a.name}</h1><p>{dayInput(a.startedAt) !== dayInput(Date.now()) && `${new Date(a.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} · `}{done}/{all.length} set tamam</p></div>
-        <button className="btn light" onClick={() => setAsk('finish')}>Antrenmanı bitir</button>
+        <button className="btn line" aria-label="Antrenmanı iptal et" onClick={() => setAsk('cancel')}>İptal et</button>
+        <button className="btn light" aria-label="Antrenmanı bitir" onClick={() => setAsk('finish')}>Bitir</button>
       </header>
       <main>
         {a.entries.map((e, i) => <EntryCard key={e.id} entry={e} index={i} count={a.entries.length} />)}
         {!a.entries.length && <p className="empty">İlk hareketini ekleyerek başla.</p>}
         <button className="btn ghost" onClick={() => setPick(true)}><Icon n="plus" />Hareket ekle</button>
         <label className="note">Not<textarea id="note" rows={2} value={a.note} placeholder="Nasıl geçti?" onChange={e => updateActive(d => ({ ...d, note: e.target.value }))} /></label>
-        <button className="link danger" onClick={() => setAsk('cancel')}>Antrenmanı iptal et</button>
       </main>
       {pick && <ExercisePicker onClose={() => setPick(false)} onPick={id => {
         updateActive(d => ({ ...d, entries: [...d.entries, { id: uid(), exerciseId: id, sets: draftSets(before(data.workouts, a.startedAt), id, 3) }] }))
@@ -111,7 +111,7 @@ export function ActiveWorkout({ onDone }: { onDone: (saved: boolean) => void }) 
           : done < all.length ? `${done} set kaydedilecek. İşaretlemediğin ${all.length - done} set kaydedilmeyecek.` : `${done} setin tamamı kaydedilecek.`}</p>
         <button className="btn" disabled={!done} onClick={save}>Kaydet ve bitir</button>
       </Sheet>}
-      {ask === 'cancel' && <Sheet title="İptal edilsin mi?" onClose={() => setAsk(null)}>
+      {ask === 'cancel' && <Sheet top title="Antrenman iptal edilsin mi?" onClose={() => setAsk(null)}>
         <p>Bu antrenmanda girdiğin setler kaydedilmeyecek.</p>
         <button className="btn red" onClick={cancel}>Kaydetmeden çık</button>
       </Sheet>}
