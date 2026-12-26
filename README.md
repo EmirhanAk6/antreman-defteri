@@ -25,6 +25,7 @@ npm run build     # çıktı: dist/
 - `src/db.ts` IndexedDB. Sunucu senkronu eklenecekse yer burası.
 - `src/store.tsx` uygulama durumu
 - `src/Workout.tsx` süren antrenman, `src/Views.tsx` diğer ekranlar
+- Aylık takvim: `src/Views.tsx` içindeki `Calendar` (Geçmiş sekmesi), günleri `logic.ts`'teki `monthDays` verir
 - `src/Load.tsx` hareketin makine ayarı (kademe, kilo listesi, sağ-sol plaka, tek tek, beklemeli setler, not)
 - `src/seed.ts` hazır hareketler ve programlar
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store.tsx'
 import { ExercisePicker, Icon, IconBtn, Sheet, armText, holdText, plateText } from './ui.tsx'
 import { EntryFoot, SetHead, Stepper } from './Load.tsx'
-import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isArms, isAssisted, isSided, itemsFrom, nextTemplateId, parseBackup, parseSet, readSet, sessions, setCount, setText, timeOnDay, totalReps, uid, volume, weekStart, withHolds, type Session } from './logic.ts'
+import { before, best, bumpKg, bumpReps, byNewest, dayInput, draftSets, e1rm, fmtKg, isArms, isAssisted, isSided, itemsFrom, monthDays, nextTemplateId, parseBackup, parseSet, readSet, sessions, setCount, setText, timeOnDay, totalReps, uid, volume, weekStart, withHolds, type Session } from './logic.ts'
 import type { Draft, Template, Workout, WorkoutSet } from './types.ts'
 import { DEMO, clearMedia } from './db.ts'
 import { Thumb } from './Media.tsx'
@@ -27,9 +27,9 @@ function DateField({ id, value, bad, onChange }: { id: string; value: string; ba
 }
 
 /** Daha önce yapılmış antrenman: tarih ve program seçilir, setler normal antrenman ekranında girilir. */
-function PastWorkout({ onStart, onClose }: { onStart: () => void; onClose: () => void }) {
+function PastWorkout({ on, onStart, onClose }: { on?: string; onStart: () => void; onClose: () => void }) {
   const { data, setActive } = useStore()
-  const [date, setDate] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 1); return dayInput(+d) })
+  const [date, setDate] = useState(() => { if (on) return on; const d = new Date(); d.setDate(d.getDate() - 1); return dayInput(+d) })
   const [tpl, setTpl] = useState('')
   if (data.active) return (
     <Sheet title="Geçmiş antrenman ekle" onClose={onClose}>
@@ -50,7 +50,7 @@ function PastWorkout({ onStart, onClose }: { onStart: () => void; onClose: () =>
   )
 }
 
-export function Home({ onStart }: { onStart: () => void }) {
+export function Home({ onStart, onCalendar }: { onStart: () => void; onCalendar: () => void }) {
   const { data, setActive } = useStore()
   const [edit, setEdit] = useState<Template | null>(null)
   const [past, setPast] = useState(false)
@@ -67,7 +67,7 @@ export function Home({ onStart }: { onStart: () => void }) {
   return (
     <>
       <header className="hero">
-        <p>{week.length ? `Bu hafta ${week.length} antrenman` : 'Bu hafta henüz antrenman yok'}</p>
+        <div className="weekhead"><p>{week.length ? `Bu hafta ${week.length} antrenman` : 'Bu hafta henüz antrenman yok'}</p><button onClick={onCalendar}><Icon n="calendar" />Takvim</button></div>
         <ol className="week">{days.map(d => {
           const on = week.some(w => new Date(w.startedAt).toDateString() === d.toDateString()), today = d.toDateString() === new Date().toDateString()
           return <li key={+d} className={(on ? 'on' : '') + (today ? ' today' : '')}><i>{on && <Icon n="check" />}</i>{day(+d, { weekday: 'short' })}</li>
@@ -140,24 +140,69 @@ function TemplateEditor({ t: init, onClose }: { t: Template; onClose: () => void
   )
 }
 
+const HistoryRow = ({ w, onOpen }: { w: Workout; onOpen: (w: Workout) => void }) => (
+  <button className="hist" onClick={() => onOpen(w)}>
+    <span className="date"><b>{new Date(w.startedAt).getDate()}</b>{day(w.startedAt, { weekday: 'short' })}</span>
+    <span><b>{w.name}</b><small>{setCount(w.entries)} set · {big(volume(w.entries))} kg toplam</small></span>
+  </button>
+)
+
+/** Aylık takvim. Güne dokununca o günün antrenmanları altında açılır. */
+function Calendar({ ws, onOpen, onAdd }: { ws: Workout[]; onOpen: (w: Workout) => void; onAdd: (date: string) => void }) {
+  const today = dayInput(Date.now())
+  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const [sel, setSel] = useState<string | null>(null)
+  const go = (n: number) => { setMonth(m => new Date(m.getFullYear(), m.getMonth() + n, 1)); setSel(null) }
+  const byDay = new Map<string, Workout[]>()
+  for (const w of ws) { const k = dayInput(w.startedAt); byDay.set(k, [...(byDay.get(k) ?? []), w]) }
+  const days = monthDays(month.getFullYear(), month.getMonth())
+  const total = days.reduce((a, d) => a + (d ? byDay.get(d)?.length ?? 0 : 0), 0)
+  const at = (d: string) => +new Date(d + 'T12:00')
+  const mon = weekStart(Date.now())
+  const heads = Array.from({ length: 7 }, (_, i) => day(+new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i), { weekday: 'short' }))
+  return (
+    <section className="cal" aria-label="Aylık takvim">
+      <header>
+        <IconBtn n="back" label="Önceki ay" disabled={month.getFullYear() === 2000 && !month.getMonth()} onClick={() => go(-1)} />
+        <div aria-live="polite"><h2>{day(+month, { month: 'long', year: 'numeric' })}</h2><p>{total ? `${total} antrenman` : 'Antrenman yok'}</p></div>
+        <IconBtn n="next" label="Sonraki ay" disabled={days.includes(today)} onClick={() => go(1)} />
+      </header>
+      <div className="days">
+        {heads.map(h => <span key={h} aria-hidden="true">{h}</span>)}
+        {days.map((d, i) => {
+          if (!d) return <i key={i} />
+          const n = byDay.get(d)?.length ?? 0
+          return (
+            <button key={d} className={(n ? 'on' : '') + (d === today ? ' today' : '')} disabled={d > today} aria-pressed={sel === d}
+              aria-label={`${day(at(d))}${d === today ? ', bugün' : ''}${n ? `, ${n} antrenman` : ''}`} onClick={() => setSel(sel === d ? null : d)}>
+              <b>{Number(d.slice(8))}</b>{n > 1 && <small>{n}</small>}
+            </button>
+          )
+        })}
+      </div>
+      {sel && <div className="picked">
+        <h3>{day(at(sel))}</h3>
+        {byDay.has(sel) ? <div className="list">{byDay.get(sel)!.map(w => <HistoryRow key={w.id} w={w} onOpen={onOpen} />)}</div> : <p className="hint">Bu gün kayıtlı antrenman yok.</p>}
+        <button className="btn ghost" onClick={() => onAdd(sel)}><Icon n="plus" />Bu güne antrenman ekle</button>
+      </div>}
+    </section>
+  )
+}
+
 export function History({ onStart }: { onStart: () => void }) {
   const { data } = useStore()
   const [open, setOpen] = useState<Workout | null>(null)
-  const [past, setPast] = useState(false)
+  const [past, setPast] = useState<{ on?: string } | null>(null)
   const ws = byNewest(data.workouts)
   const months = [...new Set(ws.map(w => day(w.startedAt, { month: 'long', year: 'numeric' })))]
   return (
     <main className="page">
       <h1>Geçmiş</h1>
-      <button className="btn ghost" onClick={() => setPast(true)}><Icon n="plus" />Geçmiş antrenman ekle</button>
+      <Calendar ws={ws} onOpen={setOpen} onAdd={on => setPast({ on })} />
+      <button className="btn ghost" onClick={() => setPast({})}><Icon n="plus" />Geçmiş antrenman ekle</button>
       {!ws.length && <p className="empty">Bitirdiğin antrenmanlar burada görünecek.</p>}
-      {months.map(m => <section key={m}><h2>{m}</h2><div className="list">{ws.filter(w => day(w.startedAt, { month: 'long', year: 'numeric' }) === m).map(w => (
-        <button className="hist" key={w.id} onClick={() => setOpen(w)}>
-          <span className="date"><b>{new Date(w.startedAt).getDate()}</b>{day(w.startedAt, { weekday: 'short' })}</span>
-          <span><b>{w.name}</b><small>{setCount(w.entries)} set · {big(volume(w.entries))} kg toplam</small></span>
-        </button>
-      ))}</div></section>)}
-      {past && <PastWorkout onStart={onStart} onClose={() => setPast(false)} />}
+      {months.map(m => <section key={m}><h2>{m}</h2><div className="list">{ws.filter(w => day(w.startedAt, { month: 'long', year: 'numeric' }) === m).map(w => <HistoryRow key={w.id} w={w} onOpen={setOpen} />)}</div></section>)}
+      {past && <PastWorkout on={past.on} onStart={onStart} onClose={() => setPast(null)} />}
       {open && <Detail w={open} onClose={() => setOpen(null)} />}
     </main>
   )

@@ -23,6 +23,12 @@ main>p,.sheet p,.hint{color:var(--mut)}.empty{padding:32px 0;text-align:center}
 .hero h1{font-size:44px;margin-top:10px}.names{color:#d3dcf7}
 .week{list-style:none;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0;padding:0;text-align:center;font-size:13px}
 .week li{display:grid;justify-items:center;gap:5px;color:#d3dcf7}.week i{width:36px;height:36px;border-radius:50%;border:2px solid #6f8ad8;display:grid;place-items:center}.week .on i{background:#e0322b;border-color:#e0322b;color:#fff}.week .today{color:#fff;font-weight:700}.week .today i{border-color:#fff}.week .icon{width:20px}
+.weekhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.weekhead button{flex:none;display:flex;align-items:center;gap:6px;font-weight:650;padding:0 0 0 12px}.weekhead .icon{width:20px}
+.cal header{display:flex;align-items:center;justify-content:space-between;text-align:center}.cal h2{margin:0}.cal header p{color:var(--mut);font-size:14px}.cal header .ib{color:var(--act)}.cal .picked{display:grid;gap:8px;margin-top:8px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;justify-items:center;text-align:center}.days span{color:var(--mut);font-size:13px}
+.days button{position:relative;width:100%;height:46px;padding:0;display:grid;place-items:center}.days b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 20px/1 var(--num);border:2px solid transparent}
+.days .today b{border-color:var(--act)}.days .on b{background:#c9271f;color:#fff}.days .on.today b{box-shadow:inset 0 0 0 2px var(--bg)}.days [aria-pressed=true] b{outline:3px solid var(--yel);outline-offset:0}
+.days small{position:absolute;top:0;right:calc(50% - 23px);min-width:18px;height:18px;border-radius:9px;background:var(--ink);color:var(--bg);font:600 14px/18px var(--num)}
 .tpl{display:flex;align-items:center;gap:6px}.tpl>div{flex:1}.tpl p{color:var(--mut);font-size:14px}
 .ahead{position:sticky;top:0;z-index:2;background:var(--blue);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) max(16px,calc(50% - 304px)) 10px}.ahead>div{flex:1}.ahead h1{font-size:28px}.ahead p{font-variant-numeric:tabular-nums;color:#d3dcf7}
 .active main{gap:20px;padding-bottom:24px}

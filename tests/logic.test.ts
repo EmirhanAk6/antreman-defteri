@@ -44,6 +44,15 @@ test('sıradaki program ve hafta başı', () => {
   assert.equal(L.nextTemplateId(f), 'pull')
   assert.equal(L.weekStart(+new Date(2026, 11, 27, 23)).getDate(), 21)
 })
+test('aylık takvimin günleri', () => {
+  const dec = L.monthDays(2026, 11) // 1 Aralık 2026 salı
+  assert.deepEqual(dec.slice(0, 2), [null, '2026-12-01'])
+  assert.equal(dec.at(-1), '2026-12-31')
+  assert.equal(L.monthDays(2026, 1)[6], '2026-02-01') // pazar, ilk satırın sonu
+  assert.equal(L.monthDays(2026, 5)[0], '2026-06-01') // pazartesi, boşluk yok
+  assert.equal(L.monthDays(2028, 1).filter(Boolean).length, 29)
+  for (let m = 0; m < 12; m++) { const ds = L.monthDays(2015, m).filter(Boolean); assert.equal(new Set(ds).size, ds.length) }
+})
 test('yedek gidiş dönüş ve bozuk dosya', () => {
   const f = { ...fresh(), workouts: demoWorkouts(Date.now()) }
   const { active, ...rest } = f

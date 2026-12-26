@@ -16,7 +16,8 @@ const P: Record<string, ReactNode> = {
   x: <path d="M6 6l12 12M18 6L6 18" />, up: <path d="M6 14l6-6 6 6" />, down: <path d="M6 10l6 6 6-6" />,
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>, play: <path d="M8 5l11 7-11 7z" />,
   minus: <path d="M5 12h14" />,
-  back: <path d="M14 6l-6 6 6 6" />,
+  back: <path d="M14 6l-6 6 6 6" />, next: <path d="M10 6l6 6-6 6" />,
+  calendar: <path d="M4 6h16v14H4zM4 10.5h16M8.5 3v5M15.5 3v5" />,
 }
 export const Icon = ({ n }: { n: string }) => (
   <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{P[n]}</svg>
