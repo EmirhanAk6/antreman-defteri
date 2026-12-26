@@ -88,3 +88,35 @@ test('geçmiş tarihli kayıt', () => {
   // Araya girilen antrenman sonraki kayıtları "önceki" saymaz.
   assert.equal(L.draftSets(L.before(ws, +new Date(2026, 10, 10, 12)), 'bench', 1)[0].kg, '60')
 })
+test('+ ve − makinenin kademesine uyar', () => {
+  const ex = (load?: object, id = 'x') => ({ id, name: 'x', group: 'Sırt', load })
+  assert.equal(L.bumpKg('60', 1, ex()), '62,5')
+  assert.equal(L.bumpKg('62,5', -1, ex({ step: 1.25 })), '61,25')
+  assert.equal(L.bumpKg('', 1, ex({ step: 5 })), '5')
+  assert.equal(L.bumpKg('3', -1, ex({ step: 5 })), '')
+  assert.equal(L.bumpKg('abc', 1, ex()), 'abc')
+  // Plakalı makinede toplam yazılır, varsayılan kademe her tarafa 2,5 kg.
+  assert.equal(L.bumpKg('40', 1, ex(undefined, 'row-plate')), '45')
+  assert.equal(L.isSided(ex({ sides: false }, 'row-plate')), false)
+  const list = { list: [5, 12.5, 20], step: 5 }
+  assert.equal(L.bumpKg('5', 1, ex(list)), '12,5')
+  assert.equal(L.bumpKg('15', 1, ex(list)), '20')
+  assert.equal(L.bumpKg('15', -1, ex(list)), '12,5')
+  assert.equal(L.bumpKg('20', 1, ex(list)), '20')
+  assert.equal(L.bumpKg('5', -1, ex(list)), '5')
+  assert.equal(L.bumpReps('8', 1), '9'); assert.equal(L.bumpReps('1', -1), '1'); assert.equal(L.bumpReps('', 1), '1')
+})
+test('kilo listesi okuma', () => {
+  assert.deepEqual(L.parseList('20 5 12,5 5'), [5, 12.5, 20])
+  assert.deepEqual(L.parseList('5, 10, 15'), [5, 10, 15])
+  for (const x of ['', '5', '5 x', '0 5', '5,10,15']) assert.equal(L.parseList(x), null)
+})
+test('makine ayarı yedekte korunur, ayarsız eski yedek açılır', () => {
+  const { active, ...f } = fresh()
+  const load = { sides: true, step: 5, list: [5, 12.5], note: 'koltuk 4' }
+  const back = (l: unknown) => L.parseBackup(JSON.stringify({ app: 'antreman-defteri', ...f, exercises: [{ ...f.exercises[0], load: l }] })).exercises
+  assert.deepEqual(back(load)[0].load, load)
+  assert.equal(back(undefined)[0].load, undefined)
+  assert.deepEqual(withBuiltIns(back(load))[0].load, load)
+  assert.throws(() => back({ step: 'x' })); assert.throws(() => back({ list: [5] }))
+})

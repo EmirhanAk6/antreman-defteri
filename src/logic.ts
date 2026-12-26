@@ -1,4 +1,4 @@
-import type { Data, Draft, Entry, Settings, TemplateItem, Workout, WorkoutSet } from './types.ts'
+import type { Data, Draft, Entry, Exercise, Settings, TemplateItem, Workout, WorkoutSet } from './types.ts'
 
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
@@ -76,6 +76,35 @@ export function isRecord(history: Session[], earlier: WorkoutSet[], s: WorkoutSe
   return !!old && [old, ...earlier].every(x => better(s, x, assisted))
 }
 
+/** Ağırlığı sağa ve sola plaka takılarak ayarlanan hazır hareketler; kullanıcı değiştirebilir. */
+const SIDED = new Set(['row-plate'])
+export const isSided = (e: Exercise) => !e.barbell && !isAssisted(e.id) && (e.load?.sides ?? SIDED.has(e.id))
+/** Plakalı makinede 5 kg, her tarafa 2,5 kg demektir. */
+export const stepOf = (e: Exercise) => e.load?.step ?? (isSided(e) ? 5 : 2.5)
+
+/** + veya − sonrası kilo kutusu. Gidilecek yer yoksa veya kutu okunamıyorsa aynı metin döner. */
+export function bumpKg(kg: string, dir: 1 | -1, e: Exercise): string {
+  const cur = parseSet(kg, '1')?.kg
+  if (cur === undefined) return kg
+  const list = e.load?.list
+  const next = list ? (dir > 0 ? list.find(x => x > cur) : list.filter(x => x < cur).at(-1))
+    : Math.min(1000, Math.max(0, Math.round((cur + dir * stepOf(e)) * 100) / 100))
+  return next === undefined || next === cur ? kg : next ? fmtKg(next) : ''
+}
+export function bumpReps(reps: string, dir: 1 | -1): string {
+  const cur = reps.trim() === '' ? 0 : parseSet('', reps)?.reps
+  if (cur === undefined) return reps
+  const next = cur + dir
+  return next < 1 || next > 1000 ? reps : String(next)
+}
+
+/** "5 12,5 20" veya "5, 10, 15". Virgül ondalık da olabildiği için ayraç sayılması boşluk ister. En az iki kilo yoksa null. */
+export function parseList(text: string): number[] | null {
+  const xs = text.split(/[\s;]+/).map(x => x.replace(/,$/, '')).filter(Boolean).map(x => parseSet(x, '1')?.kg ?? 0)
+  const out = [...new Set(xs)].sort((a, b) => a - b)
+  return out.length > 1 && out[0] > 0 ? out : null
+}
+
 export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25]
 /** Barın tek tarafına takılacak plakalar; tam çıkmıyorsa rest > 0. */
 export function platesFor(total: number, bar: number) {
@@ -133,13 +162,17 @@ const str = (x: unknown): x is string => typeof x === 'string'
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0
 const arr = (x: unknown, f: (y: unknown) => boolean) => Array.isArray(x) && x.every(f)
 
+const loadOk = (l: unknown) => l === undefined || (obj(l) &&
+  (l.sides === undefined || typeof l.sides === 'boolean') && (l.step === undefined || (num(l.step) && l.step > 0)) &&
+  (l.list === undefined || (arr(l.list, num) && (l.list as number[]).length > 1)) && (l.note === undefined || str(l.note)))
+
 /** Yedek dosyasını doğrular. Bozuksa hata fırlatır, mevcut veriye dokunulmaz. */
 export function parseBackup(text: string): Omit<Data, 'active'> {
   let j: unknown
   try { j = JSON.parse(text) } catch { throw new Error('Bu dosya bir yedek değil.') }
   const ok = obj(j) && j.app === 'antreman-defteri' && obj(j.settings) &&
     num(j.settings.barKg) &&
-    arr(j.exercises, e => obj(e) && str(e.id) && str(e.name) && str(e.group)) &&
+    arr(j.exercises, e => obj(e) && str(e.id) && str(e.name) && str(e.group) && loadOk(e.load)) &&
     arr(j.templates, t => obj(t) && str(t.id) && str(t.name) && num(t.order) &&
       arr(t.items, i => obj(i) && str(i.exerciseId) && num(i.sets) && (i.kg === undefined || num(i.kg)) && (i.reps === undefined || num(i.reps)))) &&
     arr(j.workouts, w => obj(w) && str(w.id) && str(w.name) && num(w.startedAt) && str(w.note) &&

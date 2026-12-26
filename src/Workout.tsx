@@ -2,15 +2,30 @@ import { useState } from 'react'
 import { useStore } from './store.tsx'
 import { Bar, ExercisePicker, Icon, IconBtn, Sheet } from './ui.tsx'
 import { Thumb } from './Media.tsx'
-import { before, dayInput, draftSets, finishDraft, fmtKg, isAssisted, isRecord, parseSet, sessions, uid } from './logic.ts'
+import { LoadSheet } from './Load.tsx'
+import { before, bumpKg, bumpReps, dayInput, draftSets, finishDraft, fmtKg, isAssisted, isRecord, isSided, parseSet, sessions, stepOf, uid } from './logic.ts'
 import type { DraftEntry, DraftSet } from './types.ts'
+
+type StepperProps = { label: string; value: string; bump: (dir: 1 | -1) => string; onChange: (v: string) => void; inputMode: 'decimal' | 'numeric'; placeholder: string }
+function Stepper({ label, value, bump, onChange, inputMode, placeholder }: StepperProps) {
+  const less = bump(-1), more = bump(1)
+  return (
+    <div className="step">
+      <button aria-label={`${label} azalt`} disabled={less === value} onClick={() => onChange(less)}><Icon n="minus" /></button>
+      <input inputMode={inputMode} autoComplete="off" aria-label={label} placeholder={placeholder} value={value} onFocus={e => e.target.select()} onChange={e => onChange(e.target.value)} />
+      <button aria-label={`${label} artır`} disabled={more === value} onClick={() => onChange(more)}><Icon n="plus" /></button>
+    </div>
+  )
+}
 
 function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; count: number }) {
   const { data, updateActive, say } = useStore()
   const [bad, setBad] = useState<string | null>(null)
+  const [load, setLoad] = useState(false)
   const ex = data.exercises.find(e => e.id === entry.exerciseId)
   const earlier = before(data.workouts, data.active!.startedAt)
   const past = sessions(earlier, entry.exerciseId), last = past.at(-1)
+  const day = last && new Date(last.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
   const edit = (f: (e: DraftEntry) => DraftEntry) => updateActive(d => ({ ...d, entries: d.entries.map(e => (e.id === entry.id ? f(e) : e)) }))
   const change = (s: DraftSet, p: Partial<DraftSet>) => {
     setBad(null)
@@ -37,7 +52,8 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
     const l = e.sets.at(-1)
     return { ...e, sets: [...e.sets, l ? { ...l, id: uid(), done: false } : draftSets(earlier, e.exerciseId, 1)[0]] }
   })
-  const current = entry.sets.find(s => !s.done) ?? entry.sets.at(-1)
+  // Plaka gösterimi sıradaki dolu seti, yoksa son dolu seti izler.
+  const filled = entry.sets.filter(s => s.kg.trim()), current = filled.find(s => !s.done) ?? filled.at(-1)
   const kg = current && parseSet(current.kg, '1')?.kg
   const doneBefore = (i: number) => entry.sets.slice(0, i).filter(s => s.done).map(s => parseSet(s.kg, s.reps)!)
   return (
@@ -49,25 +65,31 @@ function EntryCard({ entry, index, count }: { entry: DraftEntry; index: number; 
         <IconBtn n="down" label={`${ex?.name} aşağı`} onClick={() => move(1)} disabled={index === count - 1} />
         <IconBtn n="x" label={`${ex?.name} çıkar`} onClick={removeEntry} />
       </header>
-      {ex?.barbell && kg ? <Bar kg={kg} bar={data.settings.barKg} /> : null}
-      <div className="row head"><span>Set</span><span>{last ? new Date(last.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : 'Önceki'}</span><span>{isAssisted(entry.exerciseId) ? 'Destek' : 'kg'}</span><span>Tekrar</span><span /></div>
+      {ex?.barbell && kg ? <Bar kg={kg} bar={data.settings.barKg} /> : ex && isSided(ex) && kg ? <Bar kg={kg} bar={0} machine /> : null}
+      {ex?.load?.note && <p className="hint">{ex.load.note}</p>}
+      <div className="row head"><span>Set</span><span>{isAssisted(entry.exerciseId) ? 'Destek (kg)' : ex && isSided(ex) ? 'Toplam kg' : 'kg'}</span><span>Tekrar</span><span /></div>
       {entry.sets.map((s, i) => {
         const v = s.done ? parseSet(s.kg, s.reps) : null, old = last?.sets[i], n = `${ex?.name} set ${i + 1}`
         return (
           <div key={s.id} className={'row' + (s.done ? ' done' : '') + (bad === s.id ? ' bad' : '')}>
             <span className="no">{i + 1}</span>
-            <span className="old">{v && isRecord(past, doneBefore(i), v, isAssisted(entry.exerciseId)) ? <b className="pr">Rekor</b> : old ? `${old.kg ? fmtKg(old.kg) : 'VA'} × ${old.reps}` : '–'}</span>
-            <input inputMode="decimal" autoComplete="off" aria-label={`${n} kilo`} placeholder="VA" value={s.kg} onFocus={e => e.target.select()} onChange={e => change(s, { kg: e.target.value })} />
-            <input inputMode="numeric" autoComplete="off" aria-label={`${n} tekrar`} placeholder="0" value={s.reps} onFocus={e => e.target.select()} onChange={e => change(s, { reps: e.target.value })} />
+            <Stepper label={`${n} kilo`} value={s.kg} bump={d => (ex ? bumpKg(s.kg, d, ex) : s.kg)} onChange={kg => change(s, { kg })} inputMode="decimal" placeholder="VA" />
+            <Stepper label={`${n} tekrar`} value={s.reps} bump={d => bumpReps(s.reps, d)} onChange={reps => change(s, { reps })} inputMode="numeric" placeholder="0" />
             <button className="tick" aria-label={`${n} tamam`} aria-pressed={s.done} onClick={() => toggle(s)}><Icon n="check" /></button>
+            <span className="old">{v && isRecord(past, doneBefore(i), v, isAssisted(entry.exerciseId)) && <b className="pr">Rekor</b>}{old ? `${day}: ${old.kg ? fmtKg(old.kg) : 'VA'} × ${old.reps}` : null}</span>
           </div>
         )
       })}
       {bad && <p className="err" role="alert">Tekrar sayısını gir. Kilo boşsa vücut ağırlığı (VA) sayılır.</p>}
       <div className="mini">
-        <button onClick={addSet}>Set ekle</button>
-        {entry.sets.length > 1 && <button onClick={() => edit(e => ({ ...e, sets: e.sets.slice(0, -1) }))}>Son seti sil</button>}
+        <div className="sets">
+          <button aria-label={`${ex?.name} son seti sil`} disabled={entry.sets.length < 2} onClick={() => edit(e => ({ ...e, sets: e.sets.slice(0, -1) }))}><Icon n="minus" /></button>
+          <span>{entry.sets.length} set</span>
+          <button aria-label={`${ex?.name} set ekle`} onClick={addSet}><Icon n="plus" /></button>
+        </div>
+        {ex && <button className="loadbtn" aria-label={`${ex.name} ağırlık ayarı`} onClick={() => setLoad(true)}><Icon n="gear" />{ex.load?.list ? 'Kilo listesi' : `± ${fmtKg(stepOf(ex))} kg`}</button>}
       </div>
+      {load && ex && <LoadSheet ex={ex} onClose={() => setLoad(false)} />}
     </section>
   )
 }
