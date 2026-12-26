@@ -231,6 +231,7 @@ export function tagsOf(e: Exercise): Set<Tag> {
   const tags = new Set<Tag>(own ?? understand(`${e.name} ${e.desc ?? ''}`).tags)
   if (GROUP_TAG[e.group]) tags.add(GROUP_TAG[e.group])
   if (!own && e.barbell) tags.add('bar')
+  if (e.load?.sides) tags.add('plakali')
   return tags
 }
 export const hasTags = (id: string) => id in TAGS

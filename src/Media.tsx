@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as db from './db.ts'
 import { useStore } from './store.tsx'
 import { Icon, IconBtn, Sheet } from './ui.tsx'
+import { LoadSheet } from './Load.tsx'
 import { uid } from './logic.ts'
 import type { Exercise, Media } from './types.ts'
 
@@ -87,6 +88,7 @@ function ExerciseInfo({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const [items, setItems] = useState<Media[]>([])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [load, setLoad] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { db.mediaOf(ex.id).then(x => setItems(x.sort((a, b) => b.at - a.at))).catch(() => setMsg('Eklediğin dosyalar açılamadı.')) }, [ex.id])
   const add = async (list: FileList | null) => {
@@ -110,11 +112,13 @@ function ExerciseInfo({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
       {p && NOTES[ex.id] && <p className="hint">{NOTES[ex.id]}</p>}
       {ex.desc && <p>Senin tarifin: {ex.desc}</p>}
       <a className="btn" href={youtube(ex.name)} target="_blank" rel="noopener noreferrer"><Icon n="play" />YouTube'da videolarını bul</a>
+      <button className="btn ghost" onClick={() => setLoad(true)}><Icon n="gear" />Ağırlık ve makine ayarı</button>
       <h3>Benim fotoğraf ve videolarım</h3>
       {items.length > 0 && <div className="gallery">{items.map(m => <Item key={m.id} m={m} onRemove={() => drop(m)} />)}</div>}
       <button className="btn ghost" disabled={busy} onClick={() => input.current!.click()}><Icon n="camera" />{busy ? 'Ekleniyor…' : 'Fotoğraf veya video ekle'}</button>
       <input ref={input} id="media-file" type="file" accept="image/*,video/*" multiple hidden onChange={e => add(e.target.files)} />
       {msg && <p className="err" role="alert">{msg}</p>}
+      {load && <LoadSheet ex={ex} onClose={() => setLoad(false)} />}
     </Sheet>
   )
 }

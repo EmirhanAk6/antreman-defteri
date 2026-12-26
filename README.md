@@ -25,6 +25,7 @@ npm run build     # çıktı: dist/
 - `src/db.ts` IndexedDB. Sunucu senkronu eklenecekse yer burası.
 - `src/store.tsx` uygulama durumu
 - `src/Workout.tsx` süren antrenman, `src/Views.tsx` diğer ekranlar
+- `src/Load.tsx` hareketin makine ayarı (kademe, kilo listesi, sağ-sol plaka, not)
 - `src/seed.ts` hazır hareketler ve programlar
 
 Setler ayrı tabloda değil, antrenman kaydının içinde tutulur; böylece bir antrenman tek işlemde yazılır.

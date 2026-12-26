@@ -14,6 +14,7 @@ const P: Record<string, ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />, plus: <path d="M12 5v14M5 12h14" />,
   x: <path d="M6 6l12 12M18 6L6 18" />, up: <path d="M6 14l6-6 6 6" />, down: <path d="M6 10l6 6 6-6" />,
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>, play: <path d="M8 5l11 7-11 7z" />,
+  minus: <path d="M5 12h14" />,
   back: <path d="M14 6l-6 6 6 6" />,
 }
 export const Icon = ({ n }: { n: string }) => (
@@ -63,15 +64,16 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (id: string) => vo
   )
 }
 
-/** Barın bir tarafındaki plakalar, yarışma plakası renkleriyle. */
-export function Bar({ kg, bar }: { kg: number; bar: number }) {
+/** Barın (veya plakalı makinenin) bir tarafındaki plakalar, yarışma plakası renkleriyle. */
+export function Bar({ kg, bar, machine }: { kg: number; bar: number; machine?: boolean }) {
   const { plates, rest } = platesFor(kg, bar)
   if (kg < bar) return null
-  const text = plates.length ? 'Her tarafa ' + plates.map(fmtKg).join(' + ') : `Boş bar (${fmtKg(bar)} kg)`
+  const text = machine ? `Her tarafa ${fmtKg(kg / 2)} kg` + (plates.length > 1 ? ` (${plates.map(fmtKg).join(' + ')})` : '')
+    : plates.length ? 'Her tarafa ' + plates.map(fmtKg).join(' + ') : `Boş bar (${fmtKg(bar)} kg)`
   return (
     <div className="bar">
       <div className="rod" aria-hidden="true"><i className="collar" />{plates.map((p, i) => <i key={i} className={'pl p' + String(p).replace('.', '_')} />)}</div>
-      <span>{text}{rest > 0 && ` (${fmtKg(rest)} kg eksik kalıyor)`}</span>
+      <span>{text}{rest > 0 && (machine ? `, plakayla ${fmtKg(rest)} kg eksik kalıyor` : ` (${fmtKg(rest)} kg eksik kalıyor)`)}</span>
     </div>
   )
 }
