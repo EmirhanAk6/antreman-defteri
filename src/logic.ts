@@ -168,13 +168,15 @@ const loadOk = (l: unknown) => l === undefined || (obj(l) &&
   [l.sides, l.arms].every(x => x === undefined || typeof x === 'boolean') && (l.step === undefined || (num(l.step) && l.step > 0)) &&
   (l.list === undefined || (arr(l.list, num) && (l.list as number[]).length > 1)) && (l.note === undefined || str(l.note)))
 
+const musclesOk = (m: unknown) => m === undefined || (obj(m) && arr(m.main, str) && arr(m.help, str))
+
 /** Yedek dosyasını doğrular. Bozuksa hata fırlatır, mevcut veriye dokunulmaz. */
 export function parseBackup(text: string): Omit<Data, 'active'> {
   let j: unknown
   try { j = JSON.parse(text) } catch { throw new Error('Bu dosya bir yedek değil.') }
   const ok = obj(j) && j.app === 'antreman-defteri' && obj(j.settings) &&
     num(j.settings.barKg) &&
-    arr(j.exercises, e => obj(e) && str(e.id) && str(e.name) && str(e.group) && loadOk(e.load)) &&
+    arr(j.exercises, e => obj(e) && str(e.id) && str(e.name) && str(e.group) && loadOk(e.load) && musclesOk(e.muscles)) &&
     arr(j.templates, t => obj(t) && str(t.id) && str(t.name) && num(t.order) &&
       arr(t.items, i => obj(i) && str(i.exerciseId) && num(i.sets) && (i.kg === undefined || num(i.kg)) && (i.reps === undefined || num(i.reps)))) &&
     arr(j.workouts, w => obj(w) && str(w.id) && str(w.name) && num(w.startedAt) && str(w.note) &&
