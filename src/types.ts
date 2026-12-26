@@ -3,7 +3,8 @@
  * `list` varsa + ve − o kilolar arasında gezer, yoksa `step` kadar değiştirir.
  */
 export type Load = { sides?: boolean; step?: number; list?: number[]; note?: string }
-export type Exercise = { id: string; name: string; group: string; barbell?: boolean; archived?: boolean; load?: Load }
+/** desc: kullanıcının kendi hareketini anlattığı metin; anlatarak aramada da kullanılır. */
+export type Exercise = { id: string; name: string; group: string; barbell?: boolean; archived?: boolean; load?: Load; desc?: string }
 /** kg ve reps isteğe bağlı hedeftir; boşsa son antrenmandaki değerler gelir. */
 export type TemplateItem = { exerciseId: string; sets: number; kg?: number; reps?: number }
 export type Template = { id: string; name: string; order: number; items: TemplateItem[] }

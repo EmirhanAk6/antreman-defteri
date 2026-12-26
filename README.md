@@ -34,3 +34,7 @@ Setler ayrı tabloda değil, antrenman kaydının içinde tutulur; böylece bir 
 ## Lisans
 
 Hareket çizimleri Everkinetic'ten, üçü Workout Guide'dan (Bryl Lim), CC BY-SA 4.0. Ayrıntı: `src/media/LICENSE.md`. Uygulamadaki kaynak satırını kaldırma.
+
+## Anlatarak hareket bulma
+
+`src/find.ts` anlatımı telefonda, internetsiz eşleştirir. `seed.ts`'e hareket eklenince `TAGS` tablosuna da satır eklenmeli (testi var). Bulunamayan bir anlatım için `LEXICON`'a sözcük eklemek yeterli. Ekran: `src/Describe.tsx`.

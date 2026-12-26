@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from './store.tsx'
 import { Thumb } from './Media.tsx'
 import { GROUPS } from './seed.ts'
-import { fmtKg, platesFor, searchKey, uid } from './logic.ts'
-import type { Exercise } from './types.ts'
+import { fmtKg, platesFor, searchKey } from './logic.ts'
+import { findByDescription } from './find.ts'
+import { Describe, NewExercise } from './Describe.tsx'
 
 const P: Record<string, ReactNode> = {
   dumbbell: <path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" />,
@@ -34,39 +35,31 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 
 export function ExercisePicker({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
-  const { data, saveExercise } = useStore()
+  const { data } = useStore()
   const [q, setQ] = useState('')
   const [only, setOnly] = useState('')
-  const [group, setGroup] = useState(GROUPS[0])
-  const [barbell, setBarbell] = useState(false)
+  const [describe, setDescribe] = useState(false)
   const name = q.trim(), words = searchKey(q).split(/\s+/)
   const hits = data.exercises
     .filter(e => { const k = searchKey(e.name + ' ' + e.group); return !e.archived && (name ? words.every(w => k.includes(w)) : !only || e.group === only) })
     .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
   const groups = GROUPS.filter(g => data.exercises.some(e => !e.archived && e.group === g))
   const exists = data.exercises.some(e => !e.archived && searchKey(e.name) === searchKey(name))
-  const add = () => {
-    const e: Exercise = { id: uid(), name, group, barbell }
-    saveExercise(e); onPick(e.id)
-  }
+  const similar = name ? findByDescription(data.exercises, q).filter(m => !hits.includes(m.ex)).slice(0, 5) : []
+  if (describe) return <Describe key="describe" initial={name} onPick={onPick} onBack={() => setDescribe(false)} onClose={onClose} />
   return (
     <Sheet title="Hareket seç" onClose={onClose}>
       <input id="ex-search" type="search" placeholder="Ara veya yeni hareket yaz" aria-label="Hareket ara" value={q} onChange={e => setQ(e.target.value)} />
-      {!name && <div className="chips" role="group" aria-label="Kas grubu">{['', ...groups].map(g => <button key={g} aria-pressed={only === g} onClick={() => { setOnly(g); if (g) setGroup(g) }}>{g || 'Tümü'}</button>)}</div>}
+      <button className="btn ghost" onClick={() => setDescribe(true)}>Adını bilmiyorum, anlatayım</button>
+      {!name && <div className="chips" role="group" aria-label="Kas grubu">{['', ...groups].map(g => <button key={g} aria-pressed={only === g} onClick={() => setOnly(g)}>{g || 'Tümü'}</button>)}</div>}
       <div className="picks">
         {GROUPS.map(g => {
           const xs = hits.filter(e => e.group === g)
           return xs.length > 0 && <section key={g}><h3>{g}</h3>{xs.map(e => <div className="pick" key={e.id}><Thumb ex={e} /><button onClick={() => onPick(e.id)}>{e.name}</button></div>)}</section>
         })}
+        {similar.length > 0 && <section><h3>{hits.length ? 'Benzer hareketler' : 'Bunu mu arıyorsun?'}</h3>{similar.map(({ ex: e }) => <div className="pick" key={e.id}><Thumb ex={e} /><button onClick={() => onPick(e.id)}>{e.name}</button></div>)}</section>}
       </div>
-      {name && !exists && (
-        <div className="newex">
-          <p>Yeni hareket: <b>{name}</b></p>
-          <label>Kas grubu<select id="ex-group" value={group} onChange={e => setGroup(e.target.value)}>{GROUPS.map(g => <option key={g}>{g}</option>)}</select></label>
-          <label className="chk"><input id="ex-bar" type="checkbox" checked={barbell} onChange={e => setBarbell(e.target.checked)} />Bar ile yapılıyor (plaka hesabı göster)</label>
-          <button className="btn" onClick={add}>Ekle</button>
-        </div>
-      )}
+      {name && !exists && <NewExercise key={only} name={name} group={only || undefined} onAdd={onPick} />}
     </Sheet>
   )
 }
